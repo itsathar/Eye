@@ -4,19 +4,35 @@
   <meta charset="UTF-8">
   <title>Quest 3 Anti-Suppression LE Exotropia Trainer</title>
   <style>
-    body { margin: 0; background: #111; color: #fff; font-family: sans-serif; text-align: center; }
-    #info { position: absolute; top: 20px; width: 100%; z-index: 10; pointer-events: none; }
+    body { margin: 0; background: #111; color: #fff; font-family: sans-serif; text-align: center; overflow: hidden; }
+    #info { position: absolute; top: 30px; width: 100%; z-index: 10; }
+    #vr-btn {
+      margin-top: 20px; padding: 18px 36px; font-size: 24px; font-weight: bold;
+      background: #00ffcc; color: #001a14; border: none; border-radius: 12px; cursor: pointer;
+    }
   </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://jsdelivr.net",
+        "three/addons/": "https://jsdelivr.net"
+      }
+    }
+  </script>
 </head>
 <body>
   <div id="info">
     <h2>Anti-Suppression LE Exotropia Trainer (Dominant RE)</h2>
-    <p>Put on Quest 3 and click <b>ENTER VR</b> below</p>
+    <p id="status">Loading 3D engine...</p>
+    <button id="vr-btn" style="display:none;">ENTER VR</button>
   </div>
 
   <script type="module">
-    import * as THREE from 'https://unpkg.com';
-    import { VRButton } from 'https://unpkg.com';
+    import * as THREE from 'three';
+    import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+    const statusEl = document.getElementById('status');
+    const customBtn = document.getElementById('vr-btn');
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0c111b);
@@ -26,7 +42,26 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.xr.enabled = true;
     document.body.appendChild(renderer.domElement);
+
+    // Add both Three.js VRButton and our large backup button
     document.body.appendChild(VRButton.createButton(renderer));
+    statusEl.textContent = 'Ready! Tap the button below to launch VR:';
+    customBtn.style.display = 'inline-block';
+
+    customBtn.addEventListener('click', async () => {
+      if (navigator.xr) {
+        try {
+          const session = await navigator.xr.requestSession('immersive-vr', {
+            optionalFeatures: ['local-floor', 'bounded-floor']
+          });
+          renderer.xr.setSession(session);
+        } catch (e) {
+          statusEl.textContent = 'VR Error: ' + e.message;
+        }
+      } else {
+        statusEl.textContent = 'Open this page inside the Meta Quest Browser!';
+      }
+    });
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.9));
     const dirLight = new THREE.DirectionalLight(0xffffff, 1);
@@ -38,7 +73,7 @@
     grid.position.set(0, -1.2, -5.0);
     scene.add(grid);
 
-    // Dominant Right Eye (RE) Ball - Adjustable opacity so we can dim RE to wake up LE
+    // Dominant Right Eye (RE) Ball
     const ballGeo = new THREE.SphereGeometry(0.08, 32, 32);
     const rightMat = new THREE.MeshStandardMaterial({ color: 0x0088cc, transparent: true, opacity: 0.7 });
     const rightRingMat = new THREE.MeshBasicMaterial({ color: 0xffcc00, side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
@@ -49,7 +84,7 @@
     rightRing.position.z = 0.082;
     rightBall.add(rightRing);
 
-    // Training Left Eye (LE) Ball - High-contrast bright Red Dot to break suppression
+    // Training Left Eye (LE) Ball
     const leftMat = new THREE.MeshStandardMaterial({ color: 0x00ffcc, roughness: 0.2 });
     const leftDotMat = new THREE.MeshBasicMaterial({ color: 0xff2255, side: THREE.DoubleSide });
 
@@ -78,9 +113,9 @@
 
     // State variables: sweeps from 0.5m (1.6 ft) out to 8.0m (26.2 ft)
     let zPos = -0.5;
-    let direction = -1;       // -1 = moving away, +1 = coming closer
-    let leAngleDeg = 0.0;     // Left Eye prism offset
-    let reBrightness = 0.7;   // Dominant Right Eye brightness (lower this if Red Dot vanishes!)
+    let direction = -1;
+    let leAngleDeg = 0.0;
+    let reBrightness = 0.7;
     let speed = 0.010;
     let isPaused = false;
     let jumpMode = false;
@@ -150,11 +185,9 @@
         for (const source of session.inputSources) {
           if (source.gamepad) {
             const axes = source.gamepad.axes;
-            // Left/Right: LE Prism Offset
             if (Math.abs(axes[2]) > 0.15) {
               leAngleDeg = Math.max(-5, Math.min(20, leAngleDeg - axes[2] * 0.08));
             }
-            // Up/Down: Dominant Right Eye Dimmer (Anti-Suppression)
             if (Math.abs(axes[3]) > 0.15) {
               reBrightness = Math.max(0.1, Math.min(1.0, reBrightness - axes[3] * 0.01));
             }
@@ -172,11 +205,9 @@
 
       if (cooldown > 0) cooldown--;
 
-      // Apply Dominant Right Eye brightness so Left Eye isn't suppressed
       rightMat.opacity = reBrightness;
       rightRingMat.opacity = Math.min(1.0, reBrightness + 0.15);
 
-      // Gentle pulse on Left Eye Red Dot to keep Left Eye alert
       pulseClock += 0.12;
       const pulse = 0.85 + 0.15 * Math.sin(pulseClock);
       leftDot.scale.setScalar(pulse);
@@ -189,7 +220,6 @@
             jumpTimer = 0;
           }
         } else {
-          // Sweeps from 0.5m (1.6 ft) out to 8.0m (26.2 ft) and back
           zPos += direction * speed;
           if (zPos <= -8.0) {
             zPos = -8.0;
@@ -206,10 +236,8 @@
       rightBall.scale.setScalar(scaleFactor);
       leftBall.scale.setScalar(scaleFactor);
 
-      // Dominant RE fixed at center
       rightBall.position.set(0, 0, zPos);
 
-      // Training LE offset
       const rad = THREE.MathUtils.degToRad(leAngleDeg);
       const leftXOffset = -dist * Math.tan(rad);
       leftBall.position.set(leftXOffset, 0, zPos);
