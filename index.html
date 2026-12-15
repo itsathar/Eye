@@ -97,7 +97,6 @@ let screenGroup = null;
 let vrPanel = null;
 let vrExitButton = null;
 let vrControls = {};
-let controllerRays = [];
 let raycaster = new THREE.Raycaster();
 let tempMatrix = new THREE.Matrix4();
 
@@ -145,14 +144,16 @@ void main() {
 }
 `;
 
-function makeLabel(text, width, height, fontSize, bgColor) {
+function makeLabelMat(text, width, height, fontSize, bgColor) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = bgColor || 'rgba(18,25,40,0.9)';
-  ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = '#cdd9ff';
+  if (bgColor) {
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.fillStyle = '#dce6ff';
   ctx.font = `bold ${fontSize}px Arial`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -161,39 +162,50 @@ function makeLabel(text, width, height, fontSize, bgColor) {
   return new THREE.MeshBasicMaterial({ map: tex, transparent: true });
 }
 
-function makeSliderVR(label, min, max, value, step, width, height) {
+function makeVRRow(label, min, max, value, width, height) {
   const group = new THREE.Group();
-  const bgMat = new THREE.MeshBasicMaterial({ color: 0x1a2238 });
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(width, height), bgMat);
+  const bg = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshBasicMaterial({ color: 0x1a2238, transparent: true, opacity: 0.9 })
+  );
   group.add(bg);
 
-  const labelMat = makeLabel(label, 256, 48, 20, 'rgba(10,15,25,0.95)');
-  const labelMesh = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.9, height * 0.35), labelMat);
-  labelMesh.position.set(0, height * 0.28, 0.01);
+  const labelMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(width * 0.55, height * 0.45),
+    makeLabelMat(label, 256, 48, 18, null)
+  );
+  labelMesh.position.set(-width * 0.2, 0, 0.01);
   group.add(labelMesh);
 
-  const trackW = width * 0.85;
-  const trackH = height * 0.12;
-  const trackMat = new THREE.MeshBasicMaterial({ color: 0x3a4a6a });
-  const track = new THREE.Mesh(new THREE.PlaneGeometry(trackW, trackH), trackMat);
-  track.position.set(0, -height * 0.1, 0.01);
+  const trackW = width * 0.45;
+  const trackH = height * 0.16;
+  const track = new THREE.Mesh(
+    new THREE.PlaneGeometry(trackW, trackH),
+    new THREE.MeshBasicMaterial({ color: 0x3a4a6a })
+  );
+  track.position.set(width * 0.22, 0, 0.01);
   group.add(track);
 
-  const fillW = trackW;
-  const fillMat = new THREE.MeshBasicMaterial({ color: 0x4c9aff });
-  const fill = new THREE.Mesh(new THREE.PlaneGeometry(fillW, trackH), fillMat);
-  fill.position.set(0, -height * 0.1, 0.02);
+  const fill = new THREE.Mesh(
+    new THREE.PlaneGeometry(trackW, trackH),
+    new THREE.MeshBasicMaterial({ color: 0x4c9aff })
+  );
+  fill.position.set(width * 0.22, 0, 0.02);
   group.add(fill);
 
-  const thumbMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const thumb = new THREE.Mesh(new THREE.CircleGeometry(height * 0.14, 16), thumbMat);
-  thumb.position.set(-trackW / 2 + (value - min) / (max - min) * trackW, -height * 0.1, 0.03);
+  const thumb = new THREE.Mesh(
+    new THREE.CircleGeometry(height * 0.22, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  thumb.position.set(width * 0.22 - trackW / 2, 0, 0.03);
   group.add(thumb);
 
-  const valueMat = makeLabel(Math.round(value * 100) + '%', 128, 32, 16, 'rgba(0,0,0,0)');
-  const valueMesh = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.3, height * 0.25), valueMat);
-  valueMesh.position.set(width * 0.3, height * 0.28, 0.01);
-  group.add(valueMesh);
+  const valMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(width * 0.14, height * 0.35),
+    makeLabelMat('100%', 128, 32, 14, null)
+  );
+  valMesh.position.set(width * 0.44, 0, 0.01);
+  group.add(valMesh);
 
   group.userData = {
     type: 'slider',
@@ -201,10 +213,10 @@ function makeSliderVR(label, min, max, value, step, width, height) {
     max: max,
     value: value,
     trackW: trackW,
-    thumb: thumb,
+    trackCenterX: width * 0.22,
     fill: fill,
-    valueMesh: valueMesh,
-    label: label
+    thumb: thumb,
+    valMesh: valMesh
   };
 
   return group;
@@ -212,70 +224,169 @@ function makeSliderVR(label, min, max, value, step, width, height) {
 
 function createVRPanel() {
   const panel = new THREE.Group();
-  const panelW = 2.8;
-  const panelH = 1.6;
-  const bgMat = new THREE.MeshBasicMaterial({ color: 0x0e1626, transparent: true, opacity: 0.92 });
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(panelW, panelH), bgMat);
+  const panelW = 2.6;
+  const panelH = 1.4;
+
+  const bg = new THREE.Mesh(
+    new THREE.PlaneGeometry(panelW, panelH),
+    new THREE.MeshBasicMaterial({ color: 0x0e1626, transparent: true, opacity: 0.94 })
+  );
   panel.add(bg);
 
-  const titleMat = makeLabel('VR CONTROLS', 512, 64, 32, 'rgba(0,0,0,0)');
-  const title = new THREE.Mesh(new THREE.PlaneGeometry(panelW * 0.6, 0.18), titleMat);
-  title.position.set(0, panelH / 2 - 0.15, 0.01);
+  const border = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.PlaneGeometry(panelW, panelH)),
+    new THREE.LineBasicMaterial({ color: 0x2a4a8a })
+  );
+  border.position.z = 0.005;
+  panel.add(border);
+
+  const title = new THREE.Mesh(
+    new THREE.PlaneGeometry(panelW * 0.45, 0.12),
+    makeLabelMat('VR CONTROLS', 512, 48, 24, null)
+  );
+  title.position.set(0, panelH / 2 - 0.12, 0.01);
   panel.add(title);
 
-  const sliders = [
-    { key: 'rightBrightness', label: 'Right Eye Brightness', min: 0.2, max: 1, value: 1, step: 0.01, row: 1 },
-    { key: 'leftBrightness', label: 'Left Eye Brightness', min: 0.2, max: 1, value: 1, step: 0.01, row: 2 },
-    { key: 'screenDistance', label: 'Screen Distance', min: 1.0, max: 4.0, value: 2.0, step: 0.1, row: 3 },
-    { key: 'screenPass', label: 'Screen Pass / Close', min: -1, max: 1, value: 0, step: 0.05, row: 4 },
-    { key: 'eyeBlur', label: 'Eye Blur', min: 0, max: 1, value: 0, step: 0.01, row: 5 }
+  const rows = [
+    { key: 'rightBrightness', label: 'Right Brightness', min: 0.2, max: 1, value: 1 },
+    { key: 'leftBrightness', label: 'Left Brightness', min: 0.2, max: 1, value: 1 },
+    { key: 'screenDistance', label: 'Screen Distance', min: 1.0, max: 4.0, value: 2.0 },
+    { key: 'screenPass', label: 'Screen Pass/Close', min: -1, max: 1, value: 0 },
+    { key: 'eyeBlur', label: 'Eye Blur', min: 0, max: 1, value: 0 }
   ];
 
-  const sliderW = panelW * 0.85;
-  const sliderH = 0.22;
-  const startY = panelH / 2 - 0.45;
-  const gap = 0.24;
+  const rowW = panelW * 0.9;
+  const rowH = 0.18;
+  const startY = panelH / 2 - 0.32;
+  const gap = 0.2;
 
-  sliders.forEach((s, i) => {
-    const slider = makeSliderVR(s.label, s.min, s.max, s.value, s.step, sliderW, sliderH);
-    slider.position.set(0, startY - i * gap, 0.02);
-    slider.userData.key = s.key;
-    panel.add(slider);
-    vrControls[s.key] = slider;
+  rows.forEach((r, i) => {
+    const row = makeVRRow(r.label, r.min, r.max, r.value, rowW, rowH);
+    row.position.set(0, startY - i * gap, 0.02);
+    row.userData.key = r.key;
+    panel.add(row);
+    vrControls[r.key] = row;
+    updateRowVisual(row);
   });
 
-  const exitMat = makeLabel('EXIT VR', 256, 64, 24, '#ff5252');
-  vrExitButton = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), exitMat);
-  vrExitButton.position.set(0, -panelH / 2 + 0.18, 0.02);
-  vrExitButton.userData.type = 'exit';
-  panel.add(vrExitButton);
+  const exitMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.7, 0.16),
+    makeLabelMat('EXIT VR', 256, 64, 22, '#ff5252')
+  );
+  exitMesh.position.set(0, -panelH / 2 + 0.12, 0.02);
+  exitMesh.userData.type = 'exit';
+  panel.add(exitMesh);
+  vrExitButton = exitMesh;
 
-  panel.position.set(0, 1.25, -1.9);
-  panel.rotation.x = -0.2;
+  panel.position.set(0, 0.55, -1.9);
+  panel.rotation.x = 0.35;
   vrPanel = panel;
   scene.add(vrPanel);
 }
 
+function updateRowVisual(row) {
+  const d = row.userData;
+  const ratio = (d.value - d.min) / (d.max - d.min);
+  d.thumb.position.x = d.trackCenterX - d.trackW / 2 + ratio * d.trackW;
+  d.fill.scale.x = ratio;
+  d.fill.position.x = d.trackCenterX - d.trackW / 2 + (ratio * d.trackW) / 2;
+
+  let text;
+  if (d.max === 1 && d.min <= 0.2) text = Math.round(d.value * 100) + '%';
+  else if (d.max === 4.0) text = d.value.toFixed(1) + 'm';
+  else text = d.value.toFixed(2);
+
+  const newMat = makeLabelMat(text, 128, 32, 14, null);
+  d.valMesh.material.dispose();
+  d.valMesh.material = newMat;
+}
+
+function handleControllerSelect(controller) {
+  if (!vrPanel) return;
+
+  tempMatrix.identity().extractRotation(controller.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+
+  const targets = [];
+  Object.values(vrControls).forEach(s => targets.push(s));
+  if (vrExitButton) targets.push(vrExitButton);
+
+  const intersects = raycaster.intersectObjects(targets, true);
+  if (intersects.length === 0) return;
+
+  let obj = intersects[0].object;
+  while (obj.parent && !obj.userData.type && obj.parent !== vrPanel) {
+    obj = obj.parent;
+  }
+
+  if (obj === vrExitButton || obj.userData.type === 'exit') {
+    const session = renderer.xr.getSession();
+    if (session) session.end();
+    return;
+  }
+
+  if (obj.userData.type === 'slider') {
+    const localPoint = obj.worldToLocal(intersects[0].point.clone());
+    const d = obj.userData;
+    const ratio = Math.max(0, Math.min(1, (localPoint.x - (d.trackCenterX - d.trackW / 2)) / d.trackW));
+    const newVal = d.min + ratio * (d.max - d.min);
+    d.value = newVal;
+    updateRowVisual(obj);
+    syncToDOM(d.key, newVal);
+  }
+}
+
+function syncToDOM(key, value) {
+  const map = {
+    rightBrightness: ['right-brightness', 'right-val', v => Math.round(v * 100) + '%'],
+    leftBrightness: ['left-brightness', 'left-val', v => Math.round(v * 100) + '%'],
+    screenDistance: ['screen-distance', 'dist-val', v => v.toFixed(1) + 'm'],
+    screenPass: ['screen-pass', 'pass-val', v => v.toFixed(2)],
+    eyeBlur: ['eye-blur', 'blur-val', v => Math.round(v * 100) + '%']
+  };
+  const m = map[key];
+  if (!m) return;
+  document.getElementById(m[0]).value = value;
+  document.getElementById(m[1]).textContent = m[2](value);
+}
+
 function initThree() {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b1020);
 
   const envGeo = new THREE.SphereGeometry(60, 32, 32);
-  const envMat = new THREE.MeshBasicMaterial({
-    color: 0x14203a,
+  const envMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
-    transparent: true,
-    opacity: 0.95
+    uniforms: {
+      topColor: { value: new THREE.Color(0x0a1226) },
+      midColor: { value: new THREE.Color(0x152040) },
+      bottomColor: { value: new THREE.Color(0x050810) }
+    },
+    vertexShader: `
+      varying vec3 vPos;
+      void main() {
+        vPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 midColor;
+      uniform vec3 bottomColor;
+      varying vec3 vPos;
+      void main() {
+        float h = normalize(vPos).y;
+        vec3 col;
+        if (h > 0.0) {
+          col = mix(midColor, topColor, h);
+        } else {
+          col = mix(midColor, bottomColor, -h);
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
   });
-  const envMesh = new THREE.Mesh(envGeo, envMat);
-  scene.add(envMesh);
-
-  const floorGeo = new THREE.CircleGeometry(30, 48);
-  const floorMat = new THREE.MeshBasicMaterial({ color: 0x0a1222, transparent: true, opacity: 0.6 });
-  const floor = new THREE.Mesh(floorGeo, floorMat);
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.01;
-  scene.add(floor);
+  scene.add(new THREE.Mesh(envGeo, envMat));
 
   camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
   camera.position.set(0, 1.6, 0);
@@ -286,11 +397,9 @@ function initThree() {
 
   try {
     const gl = renderer.getContext();
-    if (gl.getExtension('OVR_multiview2')) {
-      if (renderer.xr && typeof renderer.xr === 'object' && 'multiview' in renderer.xr) {
-        renderer.xr.multiview = true;
-        useMultiview = true;
-      }
+    if (gl.getExtension('OVR_multiview2') && renderer.xr && 'multiview' in renderer.xr) {
+      renderer.xr.multiview = true;
+      useMultiview = true;
     }
   } catch (e) {}
 
@@ -306,20 +415,20 @@ function initThree() {
       brightnessRight: { value: 1.0 },
       blurAmount: { value: 0.0 }
     },
-    vertexShader: vertexShader,
-    fragmentShader: fragmentShader,
-    defines: defines,
+    vertexShader,
+    fragmentShader,
+    defines,
     side: THREE.DoubleSide
   });
 
   screenGroup = new THREE.Group();
-  const geometry = new THREE.PlaneGeometry(3.2, 1.8);
-  videoMesh = new THREE.Mesh(geometry, material);
+  videoMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.8), material);
   screenGroup.add(videoMesh);
 
-  const frameGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(3.26, 1.86));
-  const frameMat = new THREE.LineBasicMaterial({ color: 0x2a4a8a });
-  const frame = new THREE.LineSegments(frameGeo, frameMat);
+  const frame = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.PlaneGeometry(3.26, 1.86)),
+    new THREE.LineBasicMaterial({ color: 0x2a4a8a })
+  );
   frame.position.z = 0.01;
   screenGroup.add(frame);
 
@@ -330,102 +439,22 @@ function initThree() {
 
   for (let i = 0; i < 2; i++) {
     const controller = renderer.xr.getController(i);
-    const rayGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 0, -5)
-    ]);
-    const rayMat = new THREE.LineBasicMaterial({ color: 0x4c9aff, transparent: true, opacity: 0.7 });
-    const ray = new THREE.Line(rayGeo, rayMat);
-    ray.name = 'controller-ray';
+    const ray = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, -5)
+      ]),
+      new THREE.LineBasicMaterial({ color: 0x4c9aff, transparent: true, opacity: 0.75 })
+    );
     controller.add(ray);
-    controllerRays.push(ray);
-
-    controller.addEventListener('selectstart', () => {
-      ray.material.color.set(0x00ff88);
-    });
-    controller.addEventListener('selectend', () => {
-      ray.material.color.set(0x4c9aff);
-    });
-
-    controller.addEventListener('select', () => {
-      handleControllerSelect(controller);
-    });
-
+    controller.addEventListener('selectstart', () => ray.material.color.set(0x00ff88));
+    controller.addEventListener('selectend', () => ray.material.color.set(0x4c9aff));
+    controller.addEventListener('select', () => handleControllerSelect(controller));
     scene.add(controller);
   }
 
-  const controllerGrip0 = renderer.xr.getControllerGrip(0);
-  const controllerGrip1 = renderer.xr.getControllerGrip(1);
-  scene.add(controllerGrip0);
-  scene.add(controllerGrip1);
-
   window.addEventListener('resize', onWindowResize);
   renderer.setAnimationLoop(animate);
-}
-
-function handleControllerSelect(controller) {
-  if (!vrPanel) return;
-
-  tempMatrix.identity().extractRotation(controller.matrixWorld);
-  raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
-  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
-
-  const allTargets = [];
-  Object.values(vrControls).forEach(s => allTargets.push(s));
-  if (vrExitButton) allTargets.push(vrExitButton);
-
-  const intersects = raycaster.intersectObjects(allTargets, true);
-  if (intersects.length === 0) return;
-
-  let obj = intersects[0].object;
-  while (obj.parent && !obj.userData.type && obj.parent !== vrPanel) {
-    obj = obj.parent;
-  }
-
-  if (obj === vrExitButton || obj.userData.type === 'exit') {
-    renderer.xr.getSession()?.end();
-    return;
-  }
-
-  if (obj.userData.type === 'slider') {
-    const localPoint = intersects[0].point.clone();
-    obj.worldToLocal(localPoint);
-    const ratio = Math.max(0, Math.min(1, (localPoint.x + obj.userData.trackW / 2) / obj.userData.trackW));
-    const newVal = obj.userData.min + ratio * (obj.userData.max - obj.userData.min);
-    obj.userData.value = newVal;
-    updateSliderVisual(obj);
-    updateDOMFromVR(obj.userData.key, newVal);
-  }
-}
-
-function updateSliderVisual(slider) {
-  const d = slider.userData;
-  const ratio = (d.value - d.min) / (d.max - d.min);
-  d.thumb.position.x = -d.trackW / 2 + ratio * d.trackW;
-  d.fill.scale.x = ratio;
-  d.fill.position.x = -d.trackW / 2 + ratio * d.trackW / 2;
-  const valText = d.max <= 1.0 ? Math.round(d.value * 100) + '%' : d.value.toFixed(1);
-  const valMat = makeLabel(valText, 128, 32, 16, 'rgba(0,0,0,0)');
-  d.valueMesh.material = valMat;
-}
-
-function updateDOMFromVR(key, value) {
-  if (key === 'rightBrightness') {
-    document.getElementById('right-brightness').value = value;
-    document.getElementById('right-val').textContent = Math.round(value * 100) + '%';
-  } else if (key === 'leftBrightness') {
-    document.getElementById('left-brightness').value = value;
-    document.getElementById('left-val').textContent = Math.round(value * 100) + '%';
-  } else if (key === 'screenDistance') {
-    document.getElementById('screen-distance').value = value;
-    document.getElementById('dist-val').textContent = value.toFixed(1) + 'm';
-  } else if (key === 'screenPass') {
-    document.getElementById('screen-pass').value = value;
-    document.getElementById('pass-val').textContent = value.toFixed(2);
-  } else if (key === 'eyeBlur') {
-    document.getElementById('eye-blur').value = value;
-    document.getElementById('blur-val').textContent = Math.round(value * 100) + '%';
-  }
 }
 
 function onWindowResize() {
@@ -456,7 +485,6 @@ function animate() {
   }
 
   if (videoTexture) videoTexture.needsUpdate = true;
-
   renderer.render(scene, camera);
 }
 
@@ -526,20 +554,20 @@ document.getElementById('enter-vr-btn').addEventListener('click', async () => {
   }
 });
 
-['right-brightness','left-brightness','eye-blur','screen-distance','screen-pass'].forEach(id => {
+const domMap = {
+  'right-brightness': 'rightBrightness',
+  'left-brightness': 'leftBrightness',
+  'eye-blur': 'eyeBlur',
+  'screen-distance': 'screenDistance',
+  'screen-pass': 'screenPass'
+};
+
+Object.keys(domMap).forEach(id => {
   document.getElementById(id).addEventListener('input', () => {
-    const map = {
-      'right-brightness': 'rightBrightness',
-      'left-brightness': 'leftBrightness',
-      'eye-blur': 'eyeBlur',
-      'screen-distance': 'screenDistance',
-      'screen-pass': 'screenPass'
-    };
-    const key = map[id];
+    const key = domMap[id];
     if (vrControls[key]) {
-      const val = parseFloat(document.getElementById(id).value);
-      vrControls[key].userData.value = val;
-      updateSliderVisual(vrControls[key]);
+      vrControls[key].userData.value = parseFloat(document.getElementById(id).value);
+      updateRowVisual(vrControls[key]);
     }
   });
 });
