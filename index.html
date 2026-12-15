@@ -1,250 +1,280 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Quest 3 Anti-Suppression LE Exotropia Trainer</title>
-  <style>
-    body { margin: 0; background: #111; color: #fff; font-family: sans-serif; text-align: center; overflow: hidden; }
-    #info { position: absolute; top: 30px; width: 100%; z-index: 10; padding: 0 20px; box-sizing: border-box; }
-    #vr-btn {
-      margin-top: 20px; padding: 18px 36px; font-size: 24px; font-weight: bold;
-      background: #00ffcc; color: #001a14; border: none; border-radius: 12px; cursor: pointer;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VR Eye Training Player</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+body{margin:0;overflow:hidden;font-family:'Segoe UI',Roboto,system-ui,sans-serif;background:#0a0a0a;color:#fff}
+#info{position:absolute;top:20px;left:20px;background:rgba(0,0,0,.7);padding:8px 18px;border-radius:30px;backdrop-filter:blur(6px);font-size:14px;z-index:10;pointer-events:none;border:1px solid rgba(255,255,255,.15)}
+#ui-container{position:absolute;bottom:30px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:15px;z-index:20;pointer-events:none;padding:0 16px}
+.glass-panel{background:rgba(20,20,30,.75);backdrop-filter:blur(12px);border-radius:28px;padding:16px 24px;border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 30px rgba(0,0,0,.5);pointer-events:auto;width:100%;max-width:600px;transition:all .2s ease}
+.url-section{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{padding:14px 28px;border-radius:40px;border:none;background:#4c9aff;color:#fff;font-weight:600;font-size:16px;cursor:pointer;transition:.2s;box-shadow:0 4px 12px rgba(76,154,255,.3);border:1px solid rgba(255,255,255,.2);letter-spacing:.3px}
+button:hover{background:#3a7de0;transform:scale(1.02)}
+button:active{transform:scale(.98)}
+button.secondary{background:rgba(255,255,255,.15);box-shadow:none;backdrop-filter:blur(4px)}
+button.secondary:hover{background:rgba(255,255,255,.25)}
+.vr-enter-btn{background:#00c853;box-shadow:0 4px 12px rgba(0,200,83,.3)}
+.vr-enter-btn:hover{background:#00a844}
+.slider-group{display:flex;flex-direction:column;gap:16px;margin-top:12px}
+.slider-item{display:flex;flex-direction:column;gap:6px}
+.slider-item label{display:flex;justify-content:space-between;font-size:15px;font-weight:500;color:rgba(255,255,255,.9);padding:0 6px}
+.slider-item label span:first-child{display:flex;align-items:center;gap:8px}
+.slider-item input[type="range"]{width:100%;height:6px;border-radius:10px;background:rgba(255,255,255,.2);-webkit-appearance:none;appearance:none;outline:none}
+.slider-item input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);border:2px solid #4c9aff;transition:.1s}
+.slider-item input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.15)}
+.eye-badge{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.right-eye .eye-badge{background:#ff5252;box-shadow:0 0 8px #ff5252}
+.left-eye .eye-badge{background:#4c9aff;box-shadow:0 0 8px #4c9aff}
+#error-message{color:#ff8a8a;font-size:14px;margin-top:8px;text-align:center;min-height:20px}
+#status-badge{position:absolute;top:20px;right:20px;background:rgba(0,0,0,.7);padding:6px 16px;border-radius:30px;font-size:13px;backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.15);z-index:10;pointer-events:none}
+.vr-mode #ui-container,.vr-mode #info,.vr-mode #status-badge{display:none}
+#video-element{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:none}
+canvas{display:block}
+#safety-note{font-size:12px;color:rgba(255,255,255,.6);margin-top:12px;text-align:center;border-top:1px solid rgba(255,255,255,.1);padding-top:12px;line-height:1.5}
+#safety-note b{color:#ffb74d}
+</style>
 </head>
 <body>
-  <div id="info">
-    <h2>Anti-Suppression LE Exotropia Trainer (Dominant RE)</h2>
-    <p id="status">Loading 3D engine...</p>
-    <button id="vr-btn" style="display:none;">ENTER VR</button>
+<div id="info">🎥 VR Eye Training Player</div>
+<div id="status-badge">⏸️ Ready</div>
+<video id="video-element" crossorigin="anonymous" playsinline></video>
+<div id="ui-container">
+  <div class="glass-panel" id="url-panel">
+    <div class="url-section" style="flex-direction:column;gap:12px">
+      <label for="video-file" style="display:block;text-align:center;font-size:15px;color:rgba(255,255,255,.8)">Apna video file select karo (.mp4 / .webm)</label>
+      <input type="file" id="video-file" accept="video/*" style="width:100%;padding:12px;border-radius:40px;background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.2);font-size:15px">
+    </div>
+    <div id="error-message"></div>
   </div>
+  <div class="glass-panel" id="vr-panel" style="display:none">
+    <div style="display:flex;gap:12px;justify-content:center;align-items:center">
+      <button id="enter-vr-btn" class="vr-enter-btn">🥽 ENTER VR</button>
+    </div>
+  </div>
+  <div class="glass-panel" id="brightness-panel">
+    <div class="slider-group">
+      <div class="slider-item right-eye">
+        <label><span><span class="eye-badge"></span> Right Eye Brightness</span><span id="right-val">100%</span></label>
+        <input type="range" id="right-brightness" min="0.2" max="1" step="0.01" value="1">
+      </div>
+      <div class="slider-item left-eye">
+        <label><span><span class="eye-badge"></span> Left Eye Brightness</span><span id="left-val">100%</span></label>
+        <input type="range" id="left-brightness" min="0.2" max="1" step="0.01" value="1">
+      </div>
+    </div>
+    <div id="safety-note">
+      <b>⚠️ Safety First:</b> Dono eyes ki brightness alag-alag control karo. Ek eye ko zyada dim mat karo (min 20%). Weak eye ko <b>zyada bright</b> rakho, strong eye ko thoda dim. 10-15 min se zyada mat dekho. Aankh mein dard ho to turant band karo.
+    </div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
 
-  <script type="module">
-    const statusEl = document.getElementById('status');
-    const customBtn = document.getElementById('vr-btn');
+let scene, camera, renderer, videoTexture, videoMesh, material;
+let videoElement = document.getElementById('video-element');
+let isVideoLoaded = false;
+let vrButton = null;
+let isInVR = false;
+let useMultiview = false;
 
-    async function startApp() {
-      try {
-        const cdnBase = 'https://' + 'cdn.jsdelivr.net/npm/three@0.160.0';
-        const THREE = await import(cdnBase + '/build/three.module.js');
-        const { VRButton } = await import(cdnBase + '/examples/jsm/webxr/VRButton.js');
+const vertexShader = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
 
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x0c111b);
+const fragmentShader = `
+uniform sampler2D videoTexture;
+uniform float brightnessLeft;
+uniform float brightnessRight;
+varying vec2 vUv;
+void main() {
+  vec4 color = texture2D(videoTexture, vUv);
+  float brightness = 1.0;
+  #ifdef USE_MULTIVIEW
+    if (gl_ViewID_OVR == 0) {
+      brightness = brightnessLeft;
+    } else {
+      brightness = brightnessRight;
+    }
+  #else
+    brightness = (brightnessLeft + brightnessRight) * 0.5;
+  #endif
+  gl_FragColor = vec4(color.rgb * brightness, color.a);
+}
+`;
 
-        const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 50);
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.xr.enabled = true;
-        document.body.appendChild(renderer.domElement);
+function initThree() {
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 0, 0.1);
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.xr.enabled = true;
 
-        document.body.appendChild(VRButton.createButton(renderer));
-        statusEl.textContent = 'Ready! Tap the green ENTER VR button below:';
-        customBtn.style.display = 'inline-block';
-
-        customBtn.addEventListener('click', async () => {
-          if (navigator.xr) {
-            try {
-              const session = await navigator.xr.requestSession('immersive-vr', {
-                optionalFeatures: ['local-floor', 'bounded-floor']
-              });
-              renderer.xr.setSession(session);
-            } catch (e) {
-              statusEl.textContent = 'VR Error: ' + e.message;
-            }
-          } else {
-            statusEl.textContent = 'Open this page inside the Meta Quest Browser!';
-          }
-        });
-
-        scene.add(new THREE.AmbientLight(0xffffff, 0.9));
-        const dirLight = new THREE.DirectionalLight(0xffffff, 1);
-        dirLight.position.set(1, 3, 2);
-        scene.add(dirLight);
-
-        // Reference floor grid
-        const grid = new THREE.GridHelper(16, 32, 0x2d3f5e, 0x1b2436);
-        grid.position.set(0, -1.2, -5.0);
-        scene.add(grid);
-
-        // Dominant Right Eye (RE) Ball
-        const ballGeo = new THREE.SphereGeometry(0.08, 32, 32);
-        const rightMat = new THREE.MeshStandardMaterial({ color: 0x0088cc, transparent: true, opacity: 0.7 });
-        const rightRingMat = new THREE.MeshBasicMaterial({ color: 0xffcc00, side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
-
-        const rightBall = new THREE.Mesh(ballGeo, rightMat);
-        const ringGeo = new THREE.RingGeometry(0.09, 0.11, 32);
-        const rightRing = new THREE.Mesh(ringGeo, rightRingMat);
-        rightRing.position.z = 0.082;
-        rightBall.add(rightRing);
-
-        // Training Left Eye (LE) Ball
-        const leftMat = new THREE.MeshStandardMaterial({ color: 0x00ffcc, roughness: 0.2 });
-        const leftDotMat = new THREE.MeshBasicMaterial({ color: 0xff2255, side: THREE.DoubleSide });
-
-        const leftBall = new THREE.Mesh(ballGeo, leftMat);
-        const dotGeo = new THREE.CircleGeometry(0.038, 24);
-        const leftDot = new THREE.Mesh(dotGeo, leftDotMat);
-        leftDot.position.z = 0.084;
-        leftBall.add(leftDot);
-
-        // Layer 1 = Left Eye ONLY (LE), Layer 2 = Right Eye ONLY (Dominant RE)
-        leftBall.traverse(obj => obj.layers.set(1));
-        rightBall.traverse(obj => obj.layers.set(2));
-        scene.add(leftBall, rightBall);
-
-        // Floating HUD Panel
-        const hudCanvas = document.createElement('canvas');
-        hudCanvas.width = 760; hudCanvas.height = 330;
-        const hudCtx = hudCanvas.getContext('2d');
-        const hudTex = new THREE.CanvasTexture(hudCanvas);
-        const hudMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(1.18, 0.51),
-          new THREE.MeshBasicMaterial({ map: hudTex, transparent: true })
-        );
-        hudMesh.position.set(0, 0.58, -1.8);
-        scene.add(hudMesh);
-
-        // State variables: sweeps from 0.5m (1.6 ft) out to 8.0m (26.2 ft)
-        let zPos = -0.5;
-        let direction = -1;
-        let leAngleDeg = 0.0;
-        let reBrightness = 0.7;
-        let speed = 0.010;
-        let isPaused = false;
-        let jumpMode = false;
-        let jumpTimer = 0;
-        let maxHoldMeters = 0.5;
-        let lastBreakText = '--';
-        let pulseClock = 0;
-
-        function updateHUD() {
-          const distMeters = Math.abs(zPos);
-          const distFeet = distMeters * 3.28084;
-          const prismDiopters = (leAngleDeg / 0.57).toFixed(1);
-
-          hudCtx.fillStyle = 'rgba(12, 18, 30, 0.92)';
-          hudCtx.fillRect(0, 0, 760, 330);
-          hudCtx.strokeStyle = '#00ffcc';
-          hudCtx.lineWidth = 4;
-          hudCtx.strokeRect(4, 4, 752, 322);
-
-          hudCtx.fillStyle = '#ffffff';
-          hudCtx.font = 'bold 26px sans-serif';
-          hudCtx.fillText(`Distance: ${distMeters.toFixed(2)} m (${distFeet.toFixed(1)} ft)`, 24, 44);
-          hudCtx.fillText(`Best Far Hold: ${maxHoldMeters.toFixed(2)} m (${(maxHoldMeters * 3.28084).toFixed(1)} ft)`, 24, 84);
-
-          hudCtx.fillStyle = '#00ffcc';
-          hudCtx.font = '23px sans-serif';
-          hudCtx.fillText(`LE Prism Assist: ${prismDiopters} Δ   |   Dominant RE Brightness: ${Math.round(reBrightness * 100)}%`, 24, 128);
-          hudCtx.fillText(`Last Slip/Vanish Point: ${lastBreakText}`, 24, 166);
-
-          hudCtx.fillStyle = '#ffcc00';
-          hudCtx.font = 'bold 19px sans-serif';
-          hudCtx.fillText('• Thumbstick UP / DOWN: Dim Dominant RE until LE Red Dot stays visible!', 24, 212);
-          hudCtx.fillText('• Thumbstick LEFT / RIGHT: Shift LE Prism Offset to center Red Dot in Ring', 24, 246);
-          hudCtx.fillText('• Trigger: Log Slip/Vanish Point & Reset  |  B/Y: Jump Mode  |  A/X: Pause', 24, 280);
-          hudTex.needsUpdate = true;
-        }
-
-        const controller1 = renderer.xr.getController(0);
-        const controller2 = renderer.xr.getController(1);
-        scene.add(controller1, controller2);
-
-        function onTrigger() {
-          const currentM = Math.abs(zPos);
-          const currentFt = currentM * 3.28084;
-          lastBreakText = `${currentM.toFixed(2)} m (${currentFt.toFixed(1)} ft)`;
-          if (currentM > maxHoldMeters) maxHoldMeters = currentM;
-          zPos = -0.5;
-          direction = -1;
-          updateHUD();
-        }
-        controller1.addEventListener('selectstart', onTrigger);
-        controller2.addEventListener('selectstart', onTrigger);
-
-        let cooldown = 0;
-
-        renderer.setAnimationLoop(() => {
-          const session = renderer.xr.getSession();
-          if (session) {
-            const xrCam = renderer.xr.getCamera();
-            if (xrCam.cameras && xrCam.cameras.length >= 2) {
-              xrCam.cameras[0].layers.enable(1);
-              xrCam.cameras[0].layers.disable(2);
-              xrCam.cameras[1].layers.enable(2);
-              xrCam.cameras[1].layers.disable(1);
-            }
-
-            for (const source of session.inputSources) {
-              if (source.gamepad) {
-                const axes = source.gamepad.axes;
-                if (Math.abs(axes[2]) > 0.15) {
-                  leAngleDeg = Math.max(-5, Math.min(20, leAngleDeg - axes[2] * 0.08));
-                }
-                if (Math.abs(axes[3]) > 0.15) {
-                  reBrightness = Math.max(0.1, Math.min(1.0, reBrightness - axes[3] * 0.01));
-                }
-                if (source.gamepad.buttons[4]?.pressed && cooldown <= 0) {
-                  isPaused = !isPaused;
-                  cooldown = 25;
-                }
-                if (source.gamepad.buttons[5]?.pressed && cooldown <= 0) {
-                  jumpMode = !jumpMode;
-                  cooldown = 25;
-                }
-              }
-            }
-          }
-
-          if (cooldown > 0) cooldown--;
-
-          rightMat.opacity = reBrightness;
-          rightRingMat.opacity = Math.min(1.0, reBrightness + 0.15);
-
-          pulseClock += 0.12;
-          const pulse = 0.85 + 0.15 * Math.sin(pulseClock);
-          leftDot.scale.setScalar(pulse);
-
-          if (!isPaused) {
-            if (jumpMode) {
-              jumpTimer++;
-              if (jumpTimer > 150) {
-                zPos = (zPos > -2.5) ? -6.0 : -0.8;
-                jumpTimer = 0;
-              }
-            } else {
-              zPos += direction * speed;
-              if (zPos <= -8.0) {
-                zPos = -8.0;
-                direction = 1;
-              } else if (zPos >= -0.5) {
-                zPos = -0.5;
-                direction = -1;
-              }
-            }
-          }
-
-          const dist = Math.abs(zPos);
-          const scaleFactor = Math.max(0.55, dist * 0.45);
-          rightBall.scale.setScalar(scaleFactor);
-          leftBall.scale.setScalar(scaleFactor);
-
-          rightBall.position.set(0, 0, zPos);
-
-          const rad = THREE.MathUtils.degToRad(leAngleDeg);
-          const leftXOffset = -dist * Math.tan(rad);
-          leftBall.position.set(leftXOffset, 0, zPos);
-
-          updateHUD();
-          renderer.render(scene, camera);
-        });
-      } catch (err) {
-        statusEl.textContent = 'Load Error: ' + err.message;
+  try {
+    const gl = renderer.getContext();
+    if (gl.getExtension('OVR_multiview2')) {
+      if (renderer.xr && typeof renderer.xr === 'object' && 'multiview' in renderer.xr) {
+        renderer.xr.multiview = true;
+        useMultiview = true;
       }
     }
+  } catch (e) {}
 
-    startApp();
-  </script>
+  document.body.appendChild(renderer.domElement);
+
+  vrButton = VRButton.createButton(renderer);
+  vrButton.id = 'three-vr-button';
+  vrButton.style.position = 'absolute';
+  vrButton.style.bottom = '20px';
+  vrButton.style.left = '50%';
+  vrButton.style.transform = 'translateX(-50%)';
+  vrButton.style.zIndex = '30';
+  vrButton.style.display = 'none';
+  document.body.appendChild(vrButton);
+
+  const defines = {};
+  if (useMultiview) defines['USE_MULTIVIEW'] = '1';
+
+  material = new THREE.ShaderMaterial({
+    uniforms: {
+      videoTexture: { value: null },
+      brightnessLeft: { value: 1.0 },
+      brightnessRight: { value: 1.0 }
+    },
+    vertexShader: vertexShader,
+    fragmentShader: fragmentShader,
+    defines: defines
+  });
+
+  const geometry = new THREE.SphereGeometry(50, 64, 64);
+  geometry.scale(-1, 1, 1);
+  videoMesh = new THREE.Mesh(geometry, material);
+  scene.add(videoMesh);
+
+  window.addEventListener('resize', onWindowResize);
+  renderer.setAnimationLoop(animate);
+}
+
+function onWindowResize() {
+  if (!renderer) return;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function animate() {
+  if (!renderer) return;
+  const rightVal = parseFloat(document.getElementById('right-brightness').value);
+  const leftVal = parseFloat(document.getElementById('left-brightness').value);
+  document.getElementById('right-val').textContent = Math.round(rightVal * 100) + '%';
+  document.getElementById('left-val').textContent = Math.round(leftVal * 100) + '%';
+  if (material) {
+    material.uniforms.brightnessLeft.value = leftVal;
+    material.uniforms.brightnessRight.value = rightVal;
+  }
+  renderer.render(scene, camera);
+}
+
+function showError(msg) {
+  document.getElementById('error-message').textContent = msg;
+}
+
+document.getElementById('video-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const blobUrl = URL.createObjectURL(file);
+  if (videoElement.src) {
+    videoElement.pause();
+    videoElement.src = '';
+  }
+  videoElement.src = blobUrl;
+  videoElement.load();
+  document.getElementById('status-badge').textContent = '⏳ Loading video...';
+  document.getElementById('error-message').textContent = '';
+
+  videoElement.oncanplaythrough = () => {
+    isVideoLoaded = true;
+    document.getElementById('status-badge').textContent = '⏸️ Ready — ENTER VR dabao';
+    if (!videoTexture) {
+      videoTexture = new THREE.VideoTexture(videoElement);
+      videoTexture.minFilter = THREE.LinearFilter;
+      videoTexture.magFilter = THREE.LinearFilter;
+      videoTexture.colorSpace = THREE.SRGBColorSpace;
+      if (material) material.uniforms.videoTexture.value = videoTexture;
+    }
+    document.getElementById('vr-panel').style.display = 'block';
+    document.getElementById('url-panel').style.display = 'none';
+  };
+
+  videoElement.onerror = () => {
+    showError('Ye file play nahi ho rahi. Doosri file try karo (.mp4 best hai).');
+    document.getElementById('status-badge').textContent = '❌ Error';
+  };
+});
+
+document.getElementById('enter-vr-btn').addEventListener('click', () => {
+  if (!isVideoLoaded) {
+    showError('Pehle video file select karo');
+    return;
+  }
+  document.getElementById('status-badge').textContent = '🥽 VR start ho raha hai...';
+  renderer.xr.addEventListener('sessionstart', () => {
+    isInVR = true;
+    videoElement.play();
+    document.getElementById('status-badge').textContent = '▶️ VR mein play ho raha hai';
+    document.body.classList.add('vr-mode');
+    document.getElementById('vr-panel').style.display = 'none';
+  }, { once: true });
+  vrButton.click();
+});
+
+renderer.xr.addEventListener('sessionend', () => {
+  isInVR = false;
+  document.body.classList.remove('vr-mode');
+  document.getElementById('ui-container').style.display = 'flex';
+  document.getElementById('info').style.display = 'block';
+  document.getElementById('status-badge').style.display = 'block';
+  document.getElementById('status-badge').textContent = '⏸️ VR se bahar';
+});
+
+document.getElementById('right-brightness').addEventListener('input', (e) => {
+  document.getElementById('right-val').textContent = Math.round(e.target.value * 100) + '%';
+});
+document.getElementById('left-brightness').addEventListener('input', (e) => {
+  document.getElementById('left-val').textContent = Math.round(e.target.value * 100) + '%';
+});
+
+initThree();
+
+if (navigator.xr) {
+  navigator.xr.isSessionSupported('immersive-vr').then(supported => {
+    if (!supported) {
+      document.getElementById('enter-vr-btn').textContent = '🥽 VR Not Supported';
+      document.getElementById('enter-vr-btn').disabled = true;
+      document.getElementById('enter-vr-btn').style.opacity = '0.5';
+    }
+  });
+} else {
+  document.getElementById('enter-vr-btn').textContent = '🥽 VR Not Supported';
+  document.getElementById('enter-vr-btn').disabled = true;
+  document.getElementById('enter-vr-btn').style.opacity = '0.5';
+}
+</script>
 </body>
 </html>
