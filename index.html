@@ -117,8 +117,10 @@ void main() {
 
 function initThree() {
   scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x000000);
   camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-  camera.position.set(0, 0, 0.1);
+  camera.position.set(0, 1.6, 0);
+  camera.lookAt(0, 1.6, -2);
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(window.devicePixelRatio);
@@ -147,13 +149,20 @@ function initThree() {
     },
     vertexShader: vertexShader,
     fragmentShader: fragmentShader,
-    defines: defines
+    defines: defines,
+    side: THREE.DoubleSide
   });
 
-  const geometry = new THREE.SphereGeometry(50, 64, 64);
-  geometry.scale(-1, 1, 1);
+  const geometry = new THREE.PlaneGeometry(3.2, 1.8);
   videoMesh = new THREE.Mesh(geometry, material);
+  videoMesh.position.set(0, 1.6, -2);
   scene.add(videoMesh);
+
+  const frameGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(3.24, 1.84));
+  const frameMat = new THREE.LineBasicMaterial({ color: 0x333333 });
+  const frame = new THREE.LineSegments(frameGeo, frameMat);
+  frame.position.set(0, 1.6, -2.01);
+  scene.add(frame);
 
   window.addEventListener('resize', onWindowResize);
   renderer.setAnimationLoop(animate);
