@@ -89,16 +89,19 @@ canvas{display:block}
 <script type="module">
 import * as THREE from 'three';
 
-let scene, camera, renderer, videoTexture, videoMesh, material;
+let scene, camera, renderer, videoTexture;
 let videoElement = document.getElementById('video-element');
 let isVideoLoaded = false;
-let useMultiview = false;
 let screenGroup = null;
 let vrPanel = null;
 let vrExitButton = null;
+let vrToggleButton = null;
 let vrControls = {};
 let raycaster = new THREE.Raycaster();
 let tempMatrix = new THREE.Matrix4();
+let panelVisible = true;
+let leftMesh = null;
+let rightMesh = null;
 
 const vertexShader = `
 varying vec2 vUv;
@@ -110,22 +113,11 @@ void main() {
 
 const fragmentShader = `
 uniform sampler2D videoTexture;
-uniform float brightnessLeft;
-uniform float brightnessRight;
+uniform float brightness;
 uniform float blurAmount;
 varying vec2 vUv;
 void main() {
   vec4 color = texture2D(videoTexture, vUv);
-  float brightness = 1.0;
-  #ifdef USE_MULTIVIEW
-    if (gl_ViewID_OVR == 0) {
-      brightness = brightnessLeft;
-    } else {
-      brightness = brightnessRight;
-    }
-  #else
-    brightness = (brightnessLeft + brightnessRight) * 0.5;
-  #endif
   if (blurAmount > 0.001) {
     vec2 texel = vec2(1.0 / 1280.0, 1.0 / 720.0) * blurAmount * 8.0;
     vec4 sum = vec4(0.0);
@@ -164,11 +156,10 @@ function makeLabelMat(text, width, height, fontSize, bgColor) {
 
 function makeVRRow(label, min, max, value, width, height) {
   const group = new THREE.Group();
-  const bg = new THREE.Mesh(
+  group.add(new THREE.Mesh(
     new THREE.PlaneGeometry(width, height),
     new THREE.MeshBasicMaterial({ color: 0x1a2238, transparent: true, opacity: 0.9 })
-  );
-  group.add(bg);
+  ));
 
   const labelMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(width * 0.55, height * 0.45),
@@ -209,29 +200,23 @@ function makeVRRow(label, min, max, value, width, height) {
 
   group.userData = {
     type: 'slider',
-    min: min,
-    max: max,
-    value: value,
-    trackW: trackW,
+    min, max, value,
+    trackW,
     trackCenterX: width * 0.22,
-    fill: fill,
-    thumb: thumb,
-    valMesh: valMesh
+    fill, thumb, valMesh
   };
-
   return group;
 }
 
 function createVRPanel() {
   const panel = new THREE.Group();
   const panelW = 2.6;
-  const panelH = 1.4;
+  const panelH = 1.5;
 
-  const bg = new THREE.Mesh(
+  panel.add(new THREE.Mesh(
     new THREE.PlaneGeometry(panelW, panelH),
     new THREE.MeshBasicMaterial({ color: 0x0e1626, transparent: true, opacity: 0.94 })
-  );
-  panel.add(bg);
+  ));
 
   const border = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.PlaneGeometry(panelW, panelH)),
@@ -278,10 +263,21 @@ function createVRPanel() {
   panel.add(exitMesh);
   vrExitButton = exitMesh;
 
-  panel.position.set(0, 0.55, -1.9);
-  panel.rotation.x = 0.35;
+  panel.position.set(0, 0.55, -2.4);
+  panel.rotation.x = 0.5;
   vrPanel = panel;
   scene.add(vrPanel);
+}
+
+function createToggleButton() {
+  const toggle = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.5, 0.14),
+    makeLabelMat('HIDE ▲', 256, 64, 18, '#1a3a6a')
+  );
+  toggle.position.set(0.8, 1.35, -1.5);
+  toggle.userData.type = 'toggle';
+  scene.add(toggle);
+  vrToggleButton = toggle;
 }
 
 function updateRowVisual(row) {
@@ -302,15 +298,16 @@ function updateRowVisual(row) {
 }
 
 function handleControllerSelect(controller) {
-  if (!vrPanel) return;
-
   tempMatrix.identity().extractRotation(controller.matrixWorld);
   raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
   raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
 
   const targets = [];
-  Object.values(vrControls).forEach(s => targets.push(s));
-  if (vrExitButton) targets.push(vrExitButton);
+  if (vrPanel && panelVisible) {
+    Object.values(vrControls).forEach(s => targets.push(s));
+    if (vrExitButton) targets.push(vrExitButton);
+  }
+  if (vrToggleButton) targets.push(vrToggleButton);
 
   const intersects = raycaster.intersectObjects(targets, true);
   if (intersects.length === 0) return;
@@ -318,6 +315,15 @@ function handleControllerSelect(controller) {
   let obj = intersects[0].object;
   while (obj.parent && !obj.userData.type && obj.parent !== vrPanel) {
     obj = obj.parent;
+  }
+
+  if (obj === vrToggleButton || obj.userData.type === 'toggle') {
+    panelVisible = !panelVisible;
+    if (vrPanel) vrPanel.visible = panelVisible;
+    const newMat = makeLabelMat(panelVisible ? 'HIDE ▲' : 'SHOW ▼', 256, 64, 18, '#1a3a6a');
+    vrToggleButton.material.dispose();
+    vrToggleButton.material = newMat;
+    return;
   }
 
   if (obj === vrExitButton || obj.userData.type === 'exit') {
@@ -377,11 +383,8 @@ function initThree() {
       void main() {
         float h = normalize(vPos).y;
         vec3 col;
-        if (h > 0.0) {
-          col = mix(midColor, topColor, h);
-        } else {
-          col = mix(midColor, bottomColor, -h);
-        }
+        if (h > 0.0) col = mix(midColor, topColor, h);
+        else col = mix(midColor, bottomColor, -h);
         gl_FragColor = vec4(col, 1.0);
       }
     `
@@ -394,48 +397,14 @@ function initThree() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.xr.enabled = true;
-
-  try {
-    const gl = renderer.getContext();
-    if (gl.getExtension('OVR_multiview2') && renderer.xr && 'multiview' in renderer.xr) {
-      renderer.xr.multiview = true;
-      useMultiview = true;
-    }
-  } catch (e) {}
-
   document.body.appendChild(renderer.domElement);
 
-  const defines = {};
-  if (useMultiview) defines['USE_MULTIVIEW'] = '1';
-
-  material = new THREE.ShaderMaterial({
-    uniforms: {
-      videoTexture: { value: null },
-      brightnessLeft: { value: 1.0 },
-      brightnessRight: { value: 1.0 },
-      blurAmount: { value: 0.0 }
-    },
-    vertexShader,
-    fragmentShader,
-    defines,
-    side: THREE.DoubleSide
-  });
-
   screenGroup = new THREE.Group();
-  videoMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.8), material);
-  screenGroup.add(videoMesh);
-
-  const frame = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.PlaneGeometry(3.26, 1.86)),
-    new THREE.LineBasicMaterial({ color: 0x2a4a8a })
-  );
-  frame.position.z = 0.01;
-  screenGroup.add(frame);
-
   screenGroup.position.set(0, 1.6, -2);
   scene.add(screenGroup);
 
   createVRPanel();
+  createToggleButton();
 
   for (let i = 0; i < 2; i++) {
     const controller = renderer.xr.getController(i);
@@ -457,6 +426,43 @@ function initThree() {
   renderer.setAnimationLoop(animate);
 }
 
+function makeVideoMesh(brightnessUniformName) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      videoTexture: { value: videoTexture },
+      brightness: { value: 1.0 },
+      blurAmount: { value: 0.0 }
+    },
+    vertexShader,
+    fragmentShader,
+    side: THREE.DoubleSide
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.8), mat);
+  mesh.userData.brightnessUniform = brightnessUniformName;
+  return mesh;
+}
+
+function setupStereoMeshes() {
+  if (leftMesh) screenGroup.remove(leftMesh);
+  if (rightMesh) screenGroup.remove(rightMesh);
+
+  leftMesh = makeVideoMesh('left');
+  leftMesh.layers.set(1);
+  screenGroup.add(leftMesh);
+
+  rightMesh = makeVideoMesh('right');
+  rightMesh.layers.set(2);
+  screenGroup.add(rightMesh);
+
+  const frame = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.PlaneGeometry(3.26, 1.86)),
+    new THREE.LineBasicMaterial({ color: 0x2a4a8a })
+  );
+  frame.position.z = 0.01;
+  frame.layers.set(0);
+  screenGroup.add(frame);
+}
+
 function onWindowResize() {
   if (!renderer) return;
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -473,10 +479,13 @@ function animate() {
   const distVal = parseFloat(document.getElementById('screen-distance').value);
   const passVal = parseFloat(document.getElementById('screen-pass').value);
 
-  if (material) {
-    material.uniforms.brightnessLeft.value = leftVal;
-    material.uniforms.brightnessRight.value = rightVal;
-    material.uniforms.blurAmount.value = blurVal;
+  if (leftMesh) {
+    leftMesh.material.uniforms.brightness.value = leftVal;
+    leftMesh.material.uniforms.blurAmount.value = blurVal;
+  }
+  if (rightMesh) {
+    rightMesh.material.uniforms.brightness.value = rightVal;
+    rightMesh.material.uniforms.blurAmount.value = blurVal;
   }
 
   if (screenGroup) {
@@ -485,6 +494,15 @@ function animate() {
   }
 
   if (videoTexture) videoTexture.needsUpdate = true;
+
+  if (renderer.xr.isPresenting && renderer.xr.getCamera()) {
+    const xrCamera = renderer.xr.getCamera();
+    if (xrCamera.cameras && xrCamera.cameras.length === 2) {
+      xrCamera.cameras[0].layers.enable(1);
+      xrCamera.cameras[1].layers.enable(2);
+    }
+  }
+
   renderer.render(scene, camera);
 }
 
@@ -510,7 +528,7 @@ document.getElementById('video-file').addEventListener('change', (e) => {
       videoTexture.minFilter = THREE.LinearFilter;
       videoTexture.magFilter = THREE.LinearFilter;
       videoTexture.colorSpace = THREE.SRGBColorSpace;
-      if (material) material.uniforms.videoTexture.value = videoTexture;
+      setupStereoMeshes();
     }
     document.getElementById('vr-panel').style.display = 'block';
     document.getElementById('url-panel').style.display = 'none';
