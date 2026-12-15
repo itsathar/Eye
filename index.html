@@ -47,7 +47,7 @@ canvas{display:block}
 <body>
 <div id="info">🎥 VR Eye Training Player</div>
 <div id="status-badge">⏸️ Ready</div>
-<video id="video-element" crossorigin="anonymous" playsinline></video>
+<video id="video-element" crossorigin="anonymous" playsinline muted></video>
 <div id="ui-container">
   <div class="glass-panel" id="url-panel">
     <div class="url-section" style="flex-direction:column;gap:12px">
@@ -79,12 +79,10 @@ canvas{display:block}
 </div>
 <script type="module">
 import * as THREE from 'three';
-import { VRButton } from 'three/addons/webxr/VRButton.js';
 
 let scene, camera, renderer, videoTexture, videoMesh, material;
 let videoElement = document.getElementById('video-element');
 let isVideoLoaded = false;
-let vrButton = null;
 let isInVR = false;
 let useMultiview = false;
 
@@ -138,16 +136,6 @@ function initThree() {
 
   document.body.appendChild(renderer.domElement);
 
-  vrButton = VRButton.createButton(renderer);
-  vrButton.id = 'three-vr-button';
-  vrButton.style.position = 'absolute';
-  vrButton.style.bottom = '20px';
-  vrButton.style.left = '50%';
-  vrButton.style.transform = 'translateX(-50%)';
-  vrButton.style.zIndex = '30';
-  vrButton.style.display = 'none';
-  document.body.appendChild(vrButton);
-
   const defines = {};
   if (useMultiview) defines['USE_MULTIVIEW'] = '1';
 
@@ -187,6 +175,9 @@ function animate() {
   if (material) {
     material.uniforms.brightnessLeft.value = leftVal;
     material.uniforms.brightnessRight.value = rightVal;
+  }
+  if (videoTexture) {
+    videoTexture.needsUpdate = true;
   }
   renderer.render(scene, camera);
 }
@@ -228,29 +219,44 @@ document.getElementById('video-file').addEventListener('change', (e) => {
   };
 });
 
-document.getElementById('enter-vr-btn').addEventListener('click', () => {
+document.getElementById('enter-vr-btn').addEventListener('click', async () => {
   if (!isVideoLoaded) {
     showError('Pehle video file select karo');
     return;
   }
-  document.getElementById('status-badge').textContent = '🥽 VR start ho raha hai...';
-  renderer.xr.addEventListener('sessionstart', () => {
+
+  if (!navigator.xr) {
+    showError('WebXR support nahi hai. Quest Browser + HTTPS use karo.');
+    return;
+  }
+
+  try {
+    document.getElementById('status-badge').textContent = '🥽 VR request bhej raha hai...';
+    videoElement.muted = true;
+    await videoElement.play();
+    const session = await navigator.xr.requestSession('immersive-vr', {
+      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+    });
+    await renderer.xr.setSession(session);
     isInVR = true;
-    videoElement.play();
-    document.getElementById('status-badge').textContent = '▶️ VR mein play ho raha hai';
     document.body.classList.add('vr-mode');
     document.getElementById('vr-panel').style.display = 'none';
-  }, { once: true });
-  vrButton.click();
-});
-
-renderer.xr.addEventListener('sessionend', () => {
-  isInVR = false;
-  document.body.classList.remove('vr-mode');
-  document.getElementById('ui-container').style.display = 'flex';
-  document.getElementById('info').style.display = 'block';
-  document.getElementById('status-badge').style.display = 'block';
-  document.getElementById('status-badge').textContent = '⏸️ VR se bahar';
+    document.getElementById('status-badge').textContent = '▶️ VR mein play ho raha hai';
+    if (videoTexture) videoTexture.needsUpdate = true;
+    session.addEventListener('end', () => {
+      isInVR = false;
+      document.body.classList.remove('vr-mode');
+      document.getElementById('ui-container').style.display = 'flex';
+      document.getElementById('info').style.display = 'block';
+      document.getElementById('status-badge').style.display = 'block';
+      document.getElementById('status-badge').textContent = '⏸️ VR se bahar';
+      videoElement.pause();
+    });
+  } catch (err) {
+    console.error('VR session failed:', err);
+    document.getElementById('status-badge').textContent = '❌ VR failed';
+    showError('VR start nahi hua: ' + err.message);
+  }
 });
 
 document.getElementById('right-brightness').addEventListener('input', (e) => {
