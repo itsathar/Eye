@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>VR Eye Training</title>
+<title>VR Eye Training — Final</title>
 <script type="importmap">
 {
   "imports": {
@@ -14,40 +14,197 @@
 </script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Segoe UI',Roboto,system-ui,sans-serif;background:radial-gradient(circle at center,#152040,#0a0f1a);color:#fff;height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center}
-.screen{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;width:100%;max-width:500px}
-.screen.hidden{display:none}
-h1{font-size:30px;color:#cdd9ff;font-weight:700;letter-spacing:.5px}
-p{color:rgba(180,200,240,.75);font-size:15px}
-button{padding:18px 44px;border-radius:50px;border:none;background:linear-gradient(135deg,#4c9aff,#6b7cff);color:#fff;font-size:18px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(76,154,255,.4);transition:.2s;letter-spacing:.5px}
-button:hover{transform:scale(1.05);box-shadow:0 12px 32px rgba(76,154,255,.5)}
-button.vr{background:linear-gradient(135deg,#00c853,#00a844);box-shadow:0 8px 24px rgba(0,200,83,.45)}
-button.vr:hover{background:linear-gradient(135deg,#00a844,#008c38)}
+body{font-family:'Segoe UI',Roboto,system-ui,sans-serif;background:radial-gradient(circle at 30% 20%,#1a2a4a,#0a0f1a 70%);color:#fff;min-height:100vh;overflow-x:hidden}
+
+#upload-screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center;background:radial-gradient(circle at 30% 20%,#1a2a4a,#0a0f1a 70%);z-index:100}
+#upload-screen.hidden{display:none}
+#upload-screen h1{font-size:26px;color:#cdd9ff;font-weight:700}
+#upload-screen p{color:rgba(180,200,240,.75);font-size:14px}
 #video-file{display:none}
-#error-message{color:#ff8a8a;font-size:14px;min-height:20px}
-#status-badge{position:absolute;top:20px;right:20px;background:rgba(10,15,25,.8);padding:6px 16px;border-radius:30px;font-size:13px;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12);z-index:10;pointer-events:none;color:#cdd9ff}
-.vr-mode #status-badge{display:none}
+.upload-btn{padding:16px 40px;border-radius:50px;border:none;background:linear-gradient(135deg,#4c9aff,#6b7cff);color:#fff;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(76,154,255,.4);transition:.2s}
+.upload-btn:hover{transform:scale(1.05)}
+#error-message{color:#ff8a8a;font-size:13px;min-height:18px}
+
+#mobile-ui{position:relative;min-height:100vh;padding:16px 14px 24px;display:flex;flex-direction:column;gap:12px}
+#mobile-ui.hidden{display:none}
+
+.top-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.top-bar h2{font-size:16px;color:#cdd9ff;font-weight:700}
+.vr-btn{padding:10px 20px;border-radius:30px;border:none;background:linear-gradient(135deg,#00c853,#00a844);color:#fff;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,200,83,.4)}
+.vr-btn:disabled{opacity:.5;cursor:not-allowed}
+
+.video-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;border:1px solid rgba(130,170,255,.2)}
+.video-wrap video{width:100%;height:100%;object-fit:contain;display:block}
+
+.panel{background:rgba(14,22,38,.94);border:1px solid rgba(130,170,255,.25);border-radius:16px;padding:14px 12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.panel-title{text-align:center;font-size:14px;font-weight:700;letter-spacing:1.2px;color:#cdd9ff;margin-bottom:10px}
+.page-info{text-align:center;font-size:11px;color:rgba(180,200,240,.7);margin-bottom:8px}
+
+.row{background:rgba(26,34,56,.9);border:1px solid rgba(130,170,255,.15);border-radius:10px;padding:8px 10px;margin-bottom:7px;display:flex;align-items:center;gap:8px}
+.row-label{flex:0 0 40%;font-size:12px;font-weight:600;color:#dce6ff;line-height:1.2}
+.badge{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.badge-left{background:#4c9aff;box-shadow:0 0 6px #4c9aff}
+.badge-right{background:#ff5252;box-shadow:0 0 6px #ff5252}
+.badge-none{background:#8a9ab8}
+.slider-wrap{flex:1}
+.slider-track{position:relative;height:8px;border-radius:8px;background:#3a4a6a;cursor:pointer;touch-action:none}
+.slider-fill{position:absolute;left:0;top:0;height:100%;border-radius:8px;background:linear-gradient(90deg,#4c9aff,#6b7cff);pointer-events:none}
+.slider-thumb{position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.5);border:2px solid #4c9aff;pointer-events:none}
+.slider-value{font-size:11px;font-weight:700;color:#4c9aff;text-align:right;min-width:38px}
+
+.buttons-row{display:flex;gap:8px;margin-top:10px}
+.btn{flex:1;padding:10px 6px;border-radius:10px;border:1px solid rgba(130,170,255,.3);background:rgba(26,34,56,.9);color:#cdd9ff;font-size:12px;font-weight:700;cursor:pointer;transition:.15s}
+.btn:active{transform:scale(.97)}
+.btn.exit{background:rgba(255,82,82,.9);color:#fff}
+.btn.toggle{background:rgba(26,58,106,.95)}
+.btn.swap{background:rgba(76,154,255,.9);color:#fff}
+.btn.nav{background:rgba(120,150,220,.25);color:#cdd9ff}
+
+.chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{padding:7px 12px;font-size:11px;border-radius:20px;background:rgba(120,150,220,.2);border:1px solid rgba(130,170,255,.25);color:#cdd9ff;cursor:pointer;font-weight:600}
+.chip.active{background:linear-gradient(135deg,#4c9aff,#6b7cff);color:#fff}
+.chip.timer.active{background:linear-gradient(135deg,#ff9800,#f57c00)}
+.chip-label{font-size:11px;color:rgba(180,200,240,.7);font-weight:600;margin-right:4px;align-self:center}
+#timer-display{font-size:12px;color:#ffb74d;font-weight:700;margin-left:6px}
+
+#safety-note{font-size:11px;color:rgba(180,200,240,.6);text-align:center;line-height:1.5;margin-top:6px}
+#safety-note b{color:#ffb74d}
+
+#status-badge{position:fixed;top:12px;right:12px;background:rgba(10,15,25,.85);padding:5px 14px;border-radius:20px;font-size:12px;border:1px solid rgba(255,255,255,.12);z-index:50;color:#cdd9ff}
+.vr-mode #status-badge,.vr-mode #mobile-ui,.vr-mode #upload-screen{display:none}
 #video-element{position:absolute;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1}
-#loading{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);color:#cdd9ff;font-size:14px;display:none}
 </style>
 </head>
 <body>
 <div id="status-badge">⏸️ Ready</div>
 <video id="video-element" crossorigin="anonymous" playsinline muted preload="auto"></video>
-<div id="loading">⏳ Loading video...</div>
 
-<div id="upload-screen" class="screen">
+<div id="upload-screen">
   <h1>🎥 VR Eye Training</h1>
   <p>Apna video select karo</p>
   <input type="file" id="video-file" accept="video/*">
-  <button id="upload-btn">📁 Choose Video File</button>
+  <button class="upload-btn" id="upload-btn">📁 Choose Video File</button>
   <div id="error-message"></div>
 </div>
 
-<div id="vr-screen" class="screen hidden">
-  <h1>✅ Video Ready</h1>
-  <p>Enter VR dabao aur maze karo</p>
-  <button id="enter-vr-btn" class="vr">🥽 ENTER VR</button>
+<div id="mobile-ui" class="hidden">
+  <div class="top-bar">
+    <h2>🎥 VR Eye Training</h2>
+    <button class="vr-btn" id="enter-vr-btn">🥽 ENTER VR</button>
+  </div>
+
+  <div class="video-wrap">
+    <video id="video-preview" playsinline muted></video>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">VR CONTROLS</div>
+    <div class="page-info" id="page-info">Page 1 / 3</div>
+
+    <div id="page-1" class="page">
+      <div class="row">
+        <div class="row-label"><span class="badge badge-left"></span>Left Brightness</div>
+        <div class="slider-wrap">
+          <div class="slider-track" data-slider="leftBrightness" data-min="0" data-max="1" data-value="1">
+            <div class="slider-fill"></div>
+            <div class="slider-thumb"></div>
+          </div>
+        </div>
+        <div class="slider-value" id="val-leftBrightness">100%</div>
+      </div>
+      <div class="row">
+        <div class="row-label"><span class="badge badge-right"></span>Right Brightness</div>
+        <div class="slider-wrap">
+          <div class="slider-track" data-slider="rightBrightness" data-min="0" data-max="1" data-value="1">
+            <div class="slider-fill"></div>
+            <div class="slider-thumb"></div>
+          </div>
+        </div>
+        <div class="slider-value" id="val-rightBrightness">100%</div>
+      </div>
+    </div>
+
+    <div id="page-2" class="page" style="display:none">
+      <div class="row">
+        <div class="row-label"><span class="badge badge-left"></span>Left Blur</div>
+        <div class="slider-wrap">
+          <div class="slider-track" data-slider="leftBlur" data-min="0" data-max="1" data-value="0">
+            <div class="slider-fill"></div>
+            <div class="slider-thumb"></div>
+          </div>
+        </div>
+        <div class="slider-value" id="val-leftBlur">0%</div>
+      </div>
+      <div class="row">
+        <div class="row-label"><span class="badge badge-right"></span>Right Blur</div>
+        <div class="slider-wrap">
+          <div class="slider-track" data-slider="rightBlur" data-min="0" data-max="1" data-value="0">
+            <div class="slider-fill"></div>
+            <div class="slider-thumb"></div>
+          </div>
+        </div>
+        <div class="slider-value" id="val-rightBlur">0%</div>
+      </div>
+    </div>
+
+    <div id="page-3" class="page" style="display:none">
+      <div class="row">
+        <div class="row-label"><span class="badge badge-none"></span>Screen Up/Down</div>
+        <div class="slider-wrap">
+          <div class="slider-track" data-slider="screenHeight" data-min="-1" data-max="1" data-value="0">
+            <div class="slider-fill"></div>
+            <div class="slider-thumb"></div>
+          </div>
+        </div>
+        <div class="slider-value" id="val-screenHeight">0.00</div>
+      </div>
+      <div class="row">
+        <div class="row-label"><span class="badge badge-none"></span>Screen Distance</div>
+        <div class="slider-wrap">
+          <div class="slider-track" data-slider="screenDistance" data-min="1" data-max="4" data-value="2">
+            <div class="slider-fill"></div>
+            <div class="slider-thumb"></div>
+          </div>
+        </div>
+        <div class="slider-value" id="val-screenDistance">2.0m</div>
+      </div>
+    </div>
+
+    <div class="buttons-row">
+      <button class="btn nav" id="prev-btn">◀ PREV</button>
+      <button class="btn nav" id="next-btn">NEXT ▶</button>
+    </div>
+    <div class="buttons-row">
+      <button class="btn swap" id="swap-btn">🔄 SWAP</button>
+    </div>
+    <div class="buttons-row">
+      <button class="btn toggle" id="toggle-btn">HIDE ▲</button>
+      <button class="btn exit" id="exit-btn">EXIT VR</button>
+    </div>
+
+    <div class="chip-row">
+      <span class="chip-label">Method:</span>
+      <button class="chip active" data-method="layers">M1</button>
+      <button class="chip" data-method="multiview">M2</button>
+      <button class="chip" data-method="onBeforeRender">M3</button>
+      <button class="chip" data-method="manualRender">M4</button>
+      <button class="chip" data-method="projectionDetect">M5</button>
+    </div>
+
+    <div class="chip-row">
+      <span class="chip-label">Timer:</span>
+      <button class="chip timer" data-time="0">OFF</button>
+      <button class="chip timer" data-time="5">5m</button>
+      <button class="chip timer" data-time="10">10m</button>
+      <button class="chip timer" data-time="15">15m</button>
+      <button class="chip timer" data-time="20">20m</button>
+      <span id="timer-display"></span>
+    </div>
+
+    <div id="safety-note">
+      <b>⚠️ Safety:</b> Weak eye (left) bright rakho, strong eye (right) dim/black karo. Dard ho to brightness wapas badhao. 5-10 min session, phir rest.
+    </div>
+  </div>
 </div>
 
 <script type="module">
@@ -55,18 +212,26 @@ import * as THREE from 'three';
 
 let scene, camera, renderer, videoTexture;
 let videoElement = document.getElementById('video-element');
+let videoPreview = document.getElementById('video-preview');
 let isVideoLoaded = false;
 let screenGroup = null;
 let vrPanel = null;
+let vrPageGroup = null;
 let vrExitButton = null;
 let vrToggleButton = null;
+let vrPrevButton = null;
+let vrNextButton = null;
 let vrControls = {};
 let raycaster = new THREE.Raycaster();
 let tempMatrix = new THREE.Matrix4();
 let panelVisible = true;
 let leftMesh = null, rightMesh = null, singleMesh = null;
 let currentMethod = 'layers';
+let currentPage = 1;
+let totalPages = 3;
 let videoReadyFired = false;
+let timerInterval = null;
+let timerEndTime = null;
 
 const videoAspect = { value: 16 / 9 };
 
@@ -169,6 +334,129 @@ void main() {
 }
 `;
 
+function formatValue(key, value) {
+  if (key === 'screenDistance') return value.toFixed(1) + 'm';
+  if (key === 'screenPass' || key === 'screenHeight') return value.toFixed(2);
+  return Math.round(value * 100) + '%';
+}
+
+function updateSliderVisual(track) {
+  const min = parseFloat(track.dataset.min);
+  const max = parseFloat(track.dataset.max);
+  const value = parseFloat(track.dataset.value);
+  const ratio = (value - min) / (max - min);
+  const fill = track.querySelector('.slider-fill');
+  const thumb = track.querySelector('.slider-thumb');
+  fill.style.width = (ratio * 100) + '%';
+  thumb.style.left = (ratio * 100) + '%';
+  const key = track.dataset.slider;
+  const valEl = document.getElementById('val-' + key);
+  if (valEl) valEl.textContent = formatValue(key, value);
+}
+
+function setSliderValue(track, value) {
+  const min = parseFloat(track.dataset.min);
+  const max = parseFloat(track.dataset.max);
+  value = Math.max(min, Math.min(max, value));
+  track.dataset.value = value;
+  updateSliderVisual(track);
+  const key = track.dataset.slider;
+  if (vrControls[key]) {
+    vrControls[key].userData.value = value;
+    updateRowVisual(vrControls[key]);
+  }
+  if (key === 'leftBrightness' || key === 'rightBrightness') {
+    applyPreviewFilter();
+  }
+}
+
+function applyPreviewFilter() {
+  const lb = parseFloat(document.querySelector('[data-slider="leftBrightness"]').dataset.value);
+  const rb = parseFloat(document.querySelector('[data-slider="rightBrightness"]').dataset.value);
+  const avg = (lb + rb) / 2;
+  videoPreview.style.filter = `brightness(${avg})`;
+}
+
+function handleSliderPointer(track, clientX) {
+  const rect = track.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  const min = parseFloat(track.dataset.min);
+  const max = parseFloat(track.dataset.max);
+  setSliderValue(track, min + ratio * (max - min));
+}
+
+document.querySelectorAll('.slider-track').forEach(track => {
+  updateSliderVisual(track);
+  let dragging = false;
+  track.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    track.setPointerCapture(e.pointerId);
+    handleSliderPointer(track, e.clientX);
+  });
+  track.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    handleSliderPointer(track, e.clientX);
+  });
+  track.addEventListener('pointerup', (e) => {
+    dragging = false;
+    try { track.releasePointerCapture(e.pointerId); } catch (_) {}
+  });
+  track.addEventListener('pointercancel', () => { dragging = false; });
+});
+
+document.getElementById('swap-btn').addEventListener('click', () => {
+  const left = document.querySelector('[data-slider="leftBrightness"]');
+  const right = document.querySelector('[data-slider="rightBrightness"]');
+  const lv = left.dataset.value, rv = right.dataset.value;
+  setSliderValue(left, parseFloat(rv));
+  setSliderValue(right, parseFloat(lv));
+  const lb = document.querySelector('[data-slider="leftBlur"]');
+  const rb = document.querySelector('[data-slider="rightBlur"]');
+  const lbv = lb.dataset.value, rbv = rb.dataset.value;
+  setSliderValue(lb, parseFloat(rbv));
+  setSliderValue(rb, parseFloat(lbv));
+});
+
+function updatePageVisibility() {
+  for (let i = 1; i <= totalPages; i++) {
+    const p = document.getElementById('page-' + i);
+    if (p) p.style.display = (i === currentPage) ? 'block' : 'none';
+  }
+  const info = document.getElementById('page-info');
+  if (info) info.textContent = `Page ${currentPage} / ${totalPages}`;
+  if (vrPageGroup) {
+    for (let i = 1; i <= totalPages; i++) {
+      const pg = vrPageGroup.userData['page' + i];
+      if (pg) pg.visible = (i === currentPage);
+    }
+  }
+}
+
+document.getElementById('prev-btn').addEventListener('click', () => {
+  currentPage = currentPage <= 1 ? totalPages : currentPage - 1;
+  updatePageVisibility();
+});
+
+document.getElementById('next-btn').addEventListener('click', () => {
+  currentPage = currentPage >= totalPages ? 1 : currentPage + 1;
+  updatePageVisibility();
+});
+
+let panelHidden = false;
+document.getElementById('toggle-btn').addEventListener('click', () => {
+  panelHidden = !panelHidden;
+  const panel = document.querySelector('.panel');
+  const rows = panel.querySelectorAll('.page, .buttons-row, .chip-row, #safety-note, .page-info');
+  rows.forEach(r => r.style.display = panelHidden ? 'none' : '');
+  if (!panelHidden) updatePageVisibility();
+  document.getElementById('toggle-btn').textContent = panelHidden ? 'SHOW ▼' : 'HIDE ▲';
+});
+
+document.getElementById('exit-btn').addEventListener('click', () => {
+  const session = renderer.xr.getSession();
+  if (session) session.end();
+});
+
 function makeLabelMat(text, width, height, fontSize, bgColor) {
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
@@ -210,9 +498,24 @@ function makeVRRow(label, min, max, value, width, height) {
   return group;
 }
 
+function updateRowVisual(row) {
+  const d = row.userData;
+  const ratio = (d.value - d.min) / (d.max - d.min);
+  d.thumb.position.x = d.trackCenterX - d.trackW / 2 + ratio * d.trackW;
+  d.fill.scale.x = ratio;
+  d.fill.position.x = d.trackCenterX - d.trackW / 2 + (ratio * d.trackW) / 2;
+  let text;
+  if (d.max === 1 && d.min <= 0.0) text = Math.round(d.value * 100) + '%';
+  else if (d.max === 4.0) text = d.value.toFixed(1) + 'm';
+  else text = d.value.toFixed(2);
+  const newMat = makeLabelMat(text, 128, 32, 14, null);
+  d.valMesh.material.dispose();
+  d.valMesh.material = newMat;
+}
+
 function createVRPanel() {
   const panel = new THREE.Group();
-  const panelW = 2.6, panelH = 1.85;
+  const panelW = 2.6, panelH = 1.4;
   panel.add(new THREE.Mesh(new THREE.PlaneGeometry(panelW, panelH),
     new THREE.MeshBasicMaterial({ color: 0x0e1626, transparent: true, opacity: 0.94 })));
   const border = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(panelW, panelH)),
@@ -224,61 +527,107 @@ function createVRPanel() {
   title.position.set(0, panelH / 2 - 0.12, 0.01);
   panel.add(title);
 
-  const rows = [
-    { key: 'leftBrightness', label: 'Left Brightness', min: 0.2, max: 1, value: 1 },
-    { key: 'rightBrightness', label: 'Right Brightness', min: 0.2, max: 1, value: 1 },
-    { key: 'leftBlur', label: 'Left Blur', min: 0, max: 1, value: 0 },
-    { key: 'rightBlur', label: 'Right Blur', min: 0, max: 1, value: 0 },
-    { key: 'screenDistance', label: 'Screen Distance', min: 1.0, max: 4.0, value: 2.0 },
-    { key: 'screenPass', label: 'Screen Pass/Close', min: -1, max: 1, value: 0 }
-  ];
-  const rowW = panelW * 0.9, rowH = 0.18;
-  const startY = panelH / 2 - 0.35, gap = 0.2;
-  rows.forEach((r, i) => {
-    const row = makeVRRow(r.label, r.min, r.max, r.value, rowW, rowH);
-    row.position.set(0, startY - i * gap, 0.02);
-    row.userData.key = r.key;
-    panel.add(row);
-    vrControls[r.key] = row;
-    updateRowVisual(row);
-  });
+  const pageGroup = new THREE.Group();
+  panel.add(pageGroup);
+  vrPageGroup = pageGroup;
 
-  const exitMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.16),
-    makeLabelMat('EXIT VR', 256, 64, 22, '#ff5252'));
-  exitMesh.position.set(0, -panelH / 2 + 0.12, 0.02);
-  exitMesh.userData.type = 'exit';
-  panel.add(exitMesh);
-  vrExitButton = exitMesh;
+  const page1 = new THREE.Group();
+  const p1r1 = makeVRRow('Left Brightness', 0.0, 1, 1, panelW * 0.9, 0.18);
+  p1r1.position.set(0, 0.35, 0.02);
+  p1r1.userData.key = 'leftBrightness';
+  page1.add(p1r1);
+  vrControls.leftBrightness = p1r1;
+  updateRowVisual(p1r1);
+  const p1r2 = makeVRRow('Right Brightness', 0.0, 1, 1, panelW * 0.9, 0.18);
+  p1r2.position.set(0, 0.1, 0.02);
+  p1r2.userData.key = 'rightBrightness';
+  page1.add(p1r2);
+  vrControls.rightBrightness = p1r2;
+  updateRowVisual(p1r2);
+  pageGroup.add(page1);
+  pageGroup.userData.page1 = page1;
 
-  panel.position.set(-1.8, 0.55, -2.2);
-  panel.rotation.x = 0.5;
-  panel.rotation.y = 0.35;
+  const page2 = new THREE.Group();
+  const p2r1 = makeVRRow('Left Blur', 0, 1, 0, panelW * 0.9, 0.18);
+  p2r1.position.set(0, 0.35, 0.02);
+  p2r1.userData.key = 'leftBlur';
+  page2.add(p2r1);
+  vrControls.leftBlur = p2r1;
+  updateRowVisual(p2r1);
+  const p2r2 = makeVRRow('Right Blur', 0, 1, 0, panelW * 0.9, 0.18);
+  p2r2.position.set(0, 0.1, 0.02);
+  p2r2.userData.key = 'rightBlur';
+  page2.add(p2r2);
+  vrControls.rightBlur = p2r2;
+  updateRowVisual(p2r2);
+  pageGroup.add(page2);
+  pageGroup.userData.page2 = page2;
+
+  const page3 = new THREE.Group();
+  const p3r1 = makeVRRow('Screen Up/Down', -1, 1, 0, panelW * 0.9, 0.18);
+  p3r1.position.set(0, 0.35, 0.02);
+  p3r1.userData.key = 'screenHeight';
+  page3.add(p3r1);
+  vrControls.screenHeight = p3r1;
+  updateRowVisual(p3r1);
+  const p3r2 = makeVRRow('Screen Distance', 1.0, 4.0, 2.0, panelW * 0.9, 0.18);
+  p3r2.position.set(0, 0.1, 0.02);
+  p3r2.userData.key = 'screenDistance';
+  page3.add(p3r2);
+  vrControls.screenDistance = p3r2;
+  updateRowVisual(p3r2);
+  pageGroup.add(page3);
+  pageGroup.userData.page3 = page3;
+
+  const navY = -0.35;
+  vrPrevButton = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.14),
+    makeLabelMat('◀ PREV', 128, 48, 14, '#2a3a6a'));
+  vrPrevButton.position.set(-0.4, navY, 0.02);
+  vrPrevButton.userData.type = 'prev';
+  panel.add(vrPrevButton);
+
+  vrNextButton = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.14),
+    makeLabelMat('NEXT ▶', 128, 48, 14, '#2a3a6a'));
+  vrNextButton.position.set(0.4, navY, 0.02);
+  vrNextButton.userData.type = 'next';
+  panel.add(vrNextButton);
+
+  const swapMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.14),
+    makeLabelMat('SWAP', 128, 48, 14, '#4c9aff'));
+  swapMesh.position.set(-0.4, -0.52, 0.02);
+  swapMesh.userData.type = 'swap';
+  panel.add(swapMesh);
+  vrControls.swap = swapMesh;
+
+  vrToggleButton = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.14),
+    makeLabelMat('HIDE', 128, 48, 14, '#1a3a6a'));
+  vrToggleButton.position.set(0, -0.52, 0.02);
+  vrToggleButton.userData.type = 'toggle';
+  panel.add(vrToggleButton);
+
+  vrExitButton = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.14),
+    makeLabelMat('EXIT', 128, 48, 14, '#ff5252'));
+  vrExitButton.position.set(0.4, -0.52, 0.02);
+  vrExitButton.userData.type = 'exit';
+  panel.add(vrExitButton);
+
+  panel.position.set(-2.0, 0.9, -1.4);
+  panel.rotation.x = 0;
+  panel.rotation.y = 0;
+  panel.rotation.z = 0;
   vrPanel = panel;
   scene.add(vrPanel);
+
+  updatePageVisibility();
 }
 
 function createToggleButton() {
-  const toggle = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.14),
-    makeLabelMat('HIDE ▲', 256, 64, 18, '#1a3a6a'));
-  toggle.position.set(-1.4, 1.35, -1.5);
+  const toggle = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.12),
+    makeLabelMat('HIDE ▲', 128, 48, 14, '#1a3a6a'));
+  toggle.position.set(-1.6, 1.5, -1.5);
   toggle.userData.type = 'toggle';
   scene.add(toggle);
   vrToggleButton = toggle;
-}
-
-function updateRowVisual(row) {
-  const d = row.userData;
-  const ratio = (d.value - d.min) / (d.max - d.min);
-  d.thumb.position.x = d.trackCenterX - d.trackW / 2 + ratio * d.trackW;
-  d.fill.scale.x = ratio;
-  d.fill.position.x = d.trackCenterX - d.trackW / 2 + (ratio * d.trackW) / 2;
-  let text;
-  if (d.max === 1 && d.min <= 0.2) text = Math.round(d.value * 100) + '%';
-  else if (d.max === 4.0) text = d.value.toFixed(1) + 'm';
-  else text = d.value.toFixed(2);
-  const newMat = makeLabelMat(text, 128, 32, 14, null);
-  d.valMesh.material.dispose();
-  d.valMesh.material = newMat;
 }
 
 function handleControllerSelect(controller) {
@@ -288,10 +637,14 @@ function handleControllerSelect(controller) {
 
   const targets = [];
   if (vrPanel && panelVisible) {
-    Object.values(vrControls).forEach(s => targets.push(s));
+    Object.values(vrControls).forEach(s => {
+      if (s && s.userData && s.userData.type === 'slider') targets.push(s);
+    });
     if (vrExitButton) targets.push(vrExitButton);
+    if (vrPrevButton) targets.push(vrPrevButton);
+    if (vrNextButton) targets.push(vrNextButton);
+    if (vrToggleButton) targets.push(vrToggleButton);
   }
-  if (vrToggleButton) targets.push(vrToggleButton);
 
   const intersects = raycaster.intersectObjects(targets, true);
   if (intersects.length === 0) return;
@@ -302,7 +655,7 @@ function handleControllerSelect(controller) {
   if (obj === vrToggleButton || obj.userData.type === 'toggle') {
     panelVisible = !panelVisible;
     if (vrPanel) vrPanel.visible = panelVisible;
-    const newMat = makeLabelMat(panelVisible ? 'HIDE ▲' : 'SHOW ▼', 256, 64, 18, '#1a3a6a');
+    const newMat = makeLabelMat(panelVisible ? 'HIDE ▲' : 'SHOW ▼', 128, 48, 14, '#1a3a6a');
     vrToggleButton.material.dispose();
     vrToggleButton.material = newMat;
     return;
@@ -312,13 +665,39 @@ function handleControllerSelect(controller) {
     if (session) session.end();
     return;
   }
+  if (obj === vrPrevButton || obj.userData.type === 'prev') {
+    currentPage = currentPage <= 1 ? totalPages : currentPage - 1;
+    updatePageVisibility();
+    return;
+  }
+  if (obj === vrNextButton || obj.userData.type === 'next') {
+    currentPage = currentPage >= totalPages ? 1 : currentPage + 1;
+    updatePageVisibility();
+    return;
+  }
+  if (obj === vrControls.swap || obj.userData.type === 'swap') {
+    const left = document.querySelector('[data-slider="leftBrightness"]');
+    const right = document.querySelector('[data-slider="rightBrightness"]');
+    const lv = left.dataset.value, rv = right.dataset.value;
+    setSliderValue(left, parseFloat(rv));
+    setSliderValue(right, parseFloat(lv));
+    const lb = document.querySelector('[data-slider="leftBlur"]');
+    const rb = document.querySelector('[data-slider="rightBlur"]');
+    const lbv = lb.dataset.value, rbv = rb.dataset.value;
+    setSliderValue(lb, parseFloat(rbv));
+    setSliderValue(rb, parseFloat(lbv));
+    return;
+  }
   if (obj.userData.type === 'slider') {
+    obj.updateMatrixWorld(true);
     const localPoint = obj.worldToLocal(intersects[0].point.clone());
     const d = obj.userData;
     const ratio = Math.max(0, Math.min(1, (localPoint.x - (d.trackCenterX - d.trackW / 2)) / d.trackW));
     const newVal = d.min + ratio * (d.max - d.min);
     d.value = newVal;
     updateRowVisual(obj);
+    const domTrack = document.querySelector(`[data-slider="${d.key}"]`);
+    if (domTrack) setSliderValue(domTrack, newVal);
   }
 }
 
@@ -329,7 +708,7 @@ function getVals() {
     lbl: vrControls.leftBlur?.userData.value ?? 0,
     rbl: vrControls.rightBlur?.userData.value ?? 0,
     dist: vrControls.screenDistance?.userData.value ?? 2.0,
-    pass: vrControls.screenPass?.userData.value ?? 0
+    height: vrControls.screenHeight?.userData.value ?? 0
   };
 }
 
@@ -432,7 +811,6 @@ function onVideoReady() {
   videoReadyFired = true;
   isVideoLoaded = true;
   updateVideoAspect();
-  document.getElementById('loading').style.display = 'none';
   document.getElementById('status-badge').textContent = '✅ Video ready';
   if (!videoTexture) {
     videoTexture = new THREE.VideoTexture(videoElement);
@@ -442,7 +820,7 @@ function onVideoReady() {
     buildStereoForMethod(currentMethod);
   }
   document.getElementById('upload-screen').classList.add('hidden');
-  document.getElementById('vr-screen').classList.remove('hidden');
+  document.getElementById('mobile-ui').classList.remove('hidden');
 }
 
 function initThree() {
@@ -509,7 +887,6 @@ function initThree() {
   screenGroup.add(frameInner);
 
   createVRPanel();
-  createToggleButton();
 
   for (let i = 0; i < 2; i++) {
     const controller = renderer.xr.getController(i);
@@ -565,10 +942,34 @@ function animate() {
 
   if (screenGroup) {
     screenGroup.position.z = -v.dist;
-    screenGroup.position.x = v.pass * 0.9;
+    screenGroup.position.y = 1.6 + v.height * 0.8;
   }
   if (videoTexture) videoTexture.needsUpdate = true;
   renderer.render(scene, camera);
+}
+
+function startTimer(minutes) {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  if (minutes <= 0) {
+    document.getElementById('timer-display').textContent = '';
+    return;
+  }
+  timerEndTime = Date.now() + minutes * 60 * 1000;
+  document.getElementById('timer-display').textContent = minutes + ':00';
+  timerInterval = setInterval(() => {
+    const remaining = Math.max(0, timerEndTime - Date.now());
+    const m = Math.floor(remaining / 60000);
+    const s = Math.floor((remaining % 60000) / 1000);
+    document.getElementById('timer-display').textContent = m + ':' + String(s).padStart(2, '0');
+    if (remaining <= 0) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      videoElement.pause();
+      videoPreview.pause();
+      document.getElementById('status-badge').textContent = '⏹️ Timer end';
+      document.getElementById('timer-display').textContent = 'ENDED';
+    }
+  }, 1000);
 }
 
 function showError(msg) { document.getElementById('error-message').textContent = msg; }
@@ -589,9 +990,12 @@ document.getElementById('video-file').addEventListener('change', (e) => {
   videoElement.muted = true;
   videoElement.load();
 
+  videoPreview.src = blobUrl;
+  videoPreview.muted = true;
+  videoPreview.load();
+
   document.getElementById('status-badge').textContent = '⏳ Loading...';
   document.getElementById('error-message').textContent = '';
-  document.getElementById('loading').style.display = 'block';
 
   const onReady = () => onVideoReady();
   videoElement.addEventListener('loadeddata', onReady, { once: true });
@@ -605,7 +1009,6 @@ document.getElementById('video-file').addEventListener('change', (e) => {
   }, 3000);
 
   videoElement.onerror = () => {
-    document.getElementById('loading').style.display = 'none';
     showError('Video load nahi hui. .mp4 try karo.');
     document.getElementById('status-badge').textContent = '❌ Error';
   };
@@ -616,6 +1019,7 @@ document.getElementById('enter-vr-btn').addEventListener('click', async () => {
   if (!navigator.xr) { showError('WebXR nahi hai. Quest Browser + HTTPS.'); return; }
   try {
     document.getElementById('status-badge').textContent = '🥽 VR...';
+    videoPreview.pause();
     videoElement.muted = false;
     videoElement.volume = 1.0;
     await videoElement.play();
@@ -625,7 +1029,6 @@ document.getElementById('enter-vr-btn').addEventListener('click', async () => {
     await renderer.xr.setSession(session);
     document.body.classList.add('vr-mode');
     renderer.domElement.style.display = 'block';
-    document.getElementById('vr-screen').classList.add('hidden');
     document.getElementById('status-badge').textContent = '▶️ VR mein play';
     if (videoTexture) videoTexture.needsUpdate = true;
 
@@ -634,14 +1037,31 @@ document.getElementById('enter-vr-btn').addEventListener('click', async () => {
       renderer.domElement.style.display = 'none';
       document.getElementById('status-badge').style.display = 'block';
       document.getElementById('status-badge').textContent = '⏸️ VR se bahar';
-      document.getElementById('vr-screen').classList.remove('hidden');
+      document.getElementById('mobile-ui').classList.remove('hidden');
       videoElement.pause();
+      videoPreview.play().catch(() => {});
     });
   } catch (err) {
     console.error(err);
     document.getElementById('status-badge').textContent = '❌ VR failed';
     showError('VR fail: ' + err.message);
   }
+});
+
+document.querySelectorAll('.chip[data-method]').forEach(b => {
+  b.addEventListener('click', () => {
+    currentMethod = b.dataset.method;
+    document.querySelectorAll('.chip[data-method]').forEach(x => x.classList.toggle('active', x === b));
+    if (isVideoLoaded && videoTexture) buildStereoForMethod(currentMethod);
+  });
+});
+
+document.querySelectorAll('.chip.timer').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.chip.timer').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    startTimer(parseInt(b.dataset.time));
+  });
 });
 
 initThree();
@@ -651,13 +1071,11 @@ if (navigator.xr) {
     if (!supported) {
       document.getElementById('enter-vr-btn').textContent = '🥽 VR Not Supported';
       document.getElementById('enter-vr-btn').disabled = true;
-      document.getElementById('enter-vr-btn').style.opacity = '0.5';
     }
   });
 } else {
   document.getElementById('enter-vr-btn').textContent = '🥽 VR Not Supported';
   document.getElementById('enter-vr-btn').disabled = true;
-  document.getElementById('enter-vr-btn').style.opacity = '0.5';
 }
 </script>
 </body>
