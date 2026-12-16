@@ -29,17 +29,17 @@ p{font-size:13px;color:#aeb8cc;line-height:1.5;margin-top:10px}
 </head>
 <body>
 <h1>VR Eye Training</h1>
-<label class="pick main" for="file">Video chuno</label>
+<label class="pick main" for="file">Choose Video</label>
 <input type="file" id="file" accept="video/*">
 <p id="msg" role="alert"></p>
 <video id="video" playsinline loop></video>
 <main id="app" hidden>
   <div class="eyes">
-    <div>Left aankh<canvas class="eye" id="cL" width="320" height="180"></canvas></div>
-    <div>Right aankh<canvas class="eye" id="cR" width="320" height="180"></canvas></div>
+    <div>Left Eye<canvas class="eye" id="cL" width="320" height="180"></canvas></div>
+    <div>Right Eye<canvas class="eye" id="cR" width="320" height="180"></canvas></div>
   </div>
   <div class="row"><button id="play">Play</button><button id="vr" class="main" disabled>Enter VR</button></div>
-  <h2>Kamzor aankh</h2>
+  <h2>Weak Eye</h2>
   <div class="row"><button id="weakL">Left</button><button id="weakR">Right</button></div>
   <div id="sliders"></div>
   <h2>Timer <span id="time"></span></h2>
@@ -55,7 +55,7 @@ const video = $('video');
 const DEF = {
   lb:['Left brightness',0,1,.05,1], rb:['Right brightness',0,1,.05,.5],
   lz:['Left blur',0,1,.05,0], rz:['Right blur',0,1,.05,0],
-  h:['Screen upar/neeche',-.8,.8,.1,0], d:['Screen doori (m)',1.2,4,.2,2]
+  h:['Screen Up/Down',-.8,.8,.1,0], d:['Screen Distance (m)',1.2,4,.2,2]
 };
 let S = Object.fromEntries(Object.entries(DEF).map(([k,v]) => [k,v[4]])); S.weak = 'L';
 try { Object.assign(S, JSON.parse(localStorage.getItem('vret'))); } catch {}
@@ -120,6 +120,16 @@ panel.position.set(-.9, 1.2, -1.3);
 panel.rotation.y = .55;
 scene.add(panel);
 let buttons = [];
+const uc = Object.assign(document.createElement('canvas'), {width:300, height:90});
+const u = uc.getContext('2d');
+u.fillStyle = '#ffc857'; u.fillRect(0,0,300,90);
+u.fillStyle = '#17120a'; u.font = 'bold 34px system-ui'; u.textAlign = 'center'; u.fillText('Unhide Panel',150,57);
+const unhide = new THREE.Mesh(new THREE.PlaneGeometry(.35,.105), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(uc)}));
+unhide.position.set(-.7, .9, -1.3);
+unhide.rotation.y = .45;
+unhide.visible = false;
+scene.add(unhide);
+function showPanel(on) { panel.visible = on; unhide.visible = !on; }
 function btn(x,y,w,text,fn) {
   g.fillStyle = '#252d3d'; g.fillRect(x,y,w,64);
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(text, x+w/2, y+42);
@@ -136,10 +146,10 @@ function drawPanel() {
     g.fillText(`${DEF[k][0]}: ${show(k)}`, 300, y+42);
   });
   btn(14,474,186,'Play / Pause', toggle);
-  btn(207,474,186,'Aankh badlo', () => setWeak(S.weak==='L'?'R':'L'));
+  btn(207,474,186,'Swap Eyes', () => setWeak(S.weak==='L'?'R':'L'));
   btn(400,474,186,'Recenter', recenter);
-  btn(14,546,283,'Panel chhupao', () => panel.visible = false);
-  btn(303,546,283,'VR se bahar', () => renderer.xr.getSession()?.end());
+  btn(14,546,283,'Hide Panel', () => showPanel(false));
+  btn(303,546,283,'Exit VR', () => renderer.xr.getSession()?.end());
   ptex.needsUpdate = true;
 }
 
@@ -171,10 +181,10 @@ for (const i of [0,1]) {
     [new THREE.Vector3(), new THREE.Vector3(0,0,-2)]));
   line.layers.enable(1); c.add(line); scene.add(c);
   c.addEventListener('select', () => {
-    if (!panel.visible) { panel.visible = true; return; }
     m4.identity().extractRotation(c.matrixWorld);
     ray.ray.origin.setFromMatrixPosition(c.matrixWorld);
     ray.ray.direction.set(0,0,-1).applyMatrix4(m4);
+    if (!panel.visible) { if (ray.intersectObject(unhide).length) showPanel(true); return; }
     const hit = ray.intersectObject(panel)[0];
     if (!hit) return;
     const x = hit.uv.x*600, y = (1-hit.uv.y)*620;
@@ -220,7 +230,7 @@ $('vr').onclick = async () => {
   try {
     const s = await navigator.xr.requestSession('immersive-vr', {optionalFeatures:['local-floor']});
     await renderer.xr.setSession(s);
-    panel.visible = true;
+    showPanel(true);
     video.play();
     renderer.setAnimationLoop(() => renderer.render(scene, camera));
     s.addEventListener('end', () => renderer.setAnimationLoop(null));
@@ -245,7 +255,7 @@ setInterval(() => {
   $('time').textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
   if (!s) {
     end = 0; video.pause();
-    $('time').textContent = 'poora hua, aankhon ko rest do';
+    $('time').textContent = 'Done. Rest your eyes.';
     renderer.xr.getSession()?.end();
   }
 }, 1000);
