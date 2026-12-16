@@ -2,1237 +2,254 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>VR Eye Training — Fixed</title>
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-  }
-}
-</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VR Eye Training</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Segoe UI',Roboto,system-ui,sans-serif;background:#000;color:#fff;min-height:100vh;overflow-x:hidden}
-#upload-screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center;background:#000;z-index:100}
-#upload-screen.hidden{display:none}
-#upload-screen h1{font-size:26px;color:#cdd9ff;font-weight:700}
-#upload-screen p{color:rgba(180,200,240,.75);font-size:14px}
-#video-file{position:absolute;top:-100px;left:-100px;width:1px;height:1px;opacity:0.01}
-.upload-btn{padding:16px 40px;border-radius:50px;border:none;background:linear-gradient(135deg,#4c9aff,#6b7cff);color:#fff;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(76,154,255,.4);transition:.2s}
-.upload-btn:hover{transform:scale(1.05)}
-#error-message{color:#ff8a8a;font-size:13px;min-height:18px}
-#mobile-ui{position:relative;min-height:100vh;padding:16px 14px 24px;display:flex;flex-direction:column;gap:12px;background:#000}
-#mobile-ui.hidden{display:none}
-.top-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.top-bar h2{font-size:16px;color:#cdd9ff;font-weight:700}
-.vr-btn{padding:10px 20px;border-radius:30px;border:none;background:linear-gradient(135deg,#00c853,#00a844);color:#fff;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,200,83,.4)}
-.vr-btn:disabled{opacity:.5;cursor:not-allowed}
-.video-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;border:1px solid rgba(130,170,255,.2)}
-.video-wrap video{width:100%;height:100%;object-fit:contain;display:block}
-.panel{background:rgba(14,22,38,.94);border:1px solid rgba(130,170,255,.25);border-radius:16px;padding:14px 12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.panel-title{text-align:center;font-size:14px;font-weight:700;letter-spacing:1.2px;color:#cdd9ff;margin-bottom:10px}
-.page-info{text-align:center;font-size:11px;color:rgba(180,200,240,.7);margin-bottom:8px}
-.row{background:rgba(26,34,56,.9);border:1px solid rgba(130,170,255,.15);border-radius:10px;padding:8px 10px;margin-bottom:7px;display:flex;align-items:center;gap:8px}
-.row-label{flex:0 0 40%;font-size:12px;font-weight:600;color:#dce6ff;line-height:1.2}
-.badge{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
-.badge-left{background:#4c9aff;box-shadow:0 0 6px #4c9aff}
-.badge-right{background:#ff5252;box-shadow:0 0 6px #ff5252}
-.badge-none{background:#8a9ab8}
-.slider-wrap{flex:1}
-.slider-track{position:relative;height:8px;border-radius:8px;background:#3a4a6a;cursor:pointer;touch-action:none}
-.slider-fill{position:absolute;left:0;top:0;height:100%;border-radius:8px;background:linear-gradient(90deg,#4c9aff,#6b7cff);pointer-events:none}
-.slider-thumb{position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.5);border:2px solid #4c9aff;pointer-events:none}
-.slider-value{font-size:11px;font-weight:700;color:#4c9aff;text-align:right;min-width:38px}
-.buttons-row{display:flex;gap:8px;margin-top:10px}
-.btn{flex:1;padding:10px 6px;border-radius:10px;border:1px solid rgba(130,170,255,.3);background:rgba(26,34,56,.9);color:#cdd9ff;font-size:12px;font-weight:700;cursor:pointer;transition:.15s}
-.btn:active{transform:scale(.97)}
-.btn.exit{background:rgba(255,82,82,.9);color:#fff}
-.btn.toggle{background:rgba(26,58,106,.95)}
-.btn.swap{background:rgba(76,154,255,.9);color:#fff}
-.btn.nav{background:rgba(120,150,220,.25);color:#cdd9ff}
-.chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.chip{padding:7px 12px;font-size:11px;border-radius:20px;background:rgba(120,150,220,.2);border:1px solid rgba(130,170,255,.25);color:#cdd9ff;cursor:pointer;font-weight:600}
-.chip.active{background:linear-gradient(135deg,#4c9aff,#6b7cff);color:#fff}
-.chip.timer.active{background:linear-gradient(135deg,#ff9800,#f57c00)}
-.chip-label{font-size:11px;color:rgba(180,200,240,.7);font-weight:600;margin-right:4px;align-self:center}
-#timer-display{font-size:12px;color:#ffb74d;font-weight:700;margin-left:6px}
-#safety-note{font-size:11px;color:rgba(180,200,240,.6);text-align:center;line-height:1.5;margin-top:6px}
-#safety-note b{color:#ffb74d}
-#status-badge{position:fixed;top:12px;right:12px;background:rgba(10,15,25,.85);padding:5px 14px;border-radius:20px;font-size:12px;border:1px solid rgba(255,255,255,.12);z-index:50;color:#cdd9ff}
-.vr-mode #status-badge,.vr-mode #mobile-ui,.vr-mode #upload-screen{display:none}
-#video-element{position:absolute;top:0;left:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1}
+body{font-family:system-ui,sans-serif;background:#10141c;color:#eef1f7;padding:16px;max-width:560px;margin:auto}
+h1{font-size:22px;margin-bottom:12px}
+h2{font-size:15px;margin:20px 0 8px}
+[hidden]{display:none!important}
+button,.pick{font:inherit;font-weight:600;min-height:46px;padding:10px 14px;border:0;border-radius:10px;background:#252d3d;color:inherit;cursor:pointer}
+button.on,.main{background:#ffc857;color:#17120a}
+button:disabled{opacity:.45}
+.pick{display:block;text-align:center}
+input[type=file]{position:absolute;opacity:0;width:1px}
+input[type=range]{width:100%;height:32px;accent-color:#ffc857}
+.eyes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+canvas.eye{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.row>button{flex:1}
+label{display:flex;justify-content:space-between;font-size:14px;margin-top:10px}
+video{display:block;width:1px;height:1px;opacity:.01}
+p{font-size:13px;color:#aeb8cc;line-height:1.5;margin-top:10px}
+#msg{color:#ff9b9b}
 </style>
 </head>
 <body>
-<div id="status-badge">⏸️ Ready</div>
-<video id="video-element" crossorigin="anonymous" playsinline muted preload="auto"></video>
-
-<div id="upload-screen">
-  <h1>🎥 VR Eye Training</h1>
-  <p>Apna video select karo</p>
-  <input type="file" id="video-file" accept="video/*">
-  <button class="upload-btn" id="upload-btn">📁 Choose Video File</button>
-  <div id="error-message"></div>
-</div>
-
-<div id="mobile-ui" class="hidden">
-  <div class="top-bar">
-    <h2>🎥 VR Eye Training</h2>
-    <button class="vr-btn" id="enter-vr-btn">🥽 ENTER VR</button>
+<h1>VR Eye Training</h1>
+<label class="pick main" for="file">Video chuno</label>
+<input type="file" id="file" accept="video/*">
+<p id="msg" role="alert"></p>
+<video id="video" playsinline loop></video>
+<main id="app" hidden>
+  <div class="eyes">
+    <div>Left aankh<canvas class="eye" id="cL" width="320" height="180"></canvas></div>
+    <div>Right aankh<canvas class="eye" id="cR" width="320" height="180"></canvas></div>
   </div>
-  <div class="video-wrap">
-    <video id="video-preview" playsinline muted></video>
-  </div>
-  <div class="panel">
-    <div class="panel-title">VR CONTROLS</div>
-    <div class="page-info" id="page-info">Page 1 / 4</div>
-    <div id="page-1" class="page">
-      <div class="row">
-        <div class="row-label"><span class="badge badge-left"></span>Left Brightness</div>
-        <div class="slider-wrap">
-          <div class="slider-track" data-slider="leftBrightness" data-min="0" data-max="1" data-value="1">
-            <div class="slider-fill"></div>
-            <div class="slider-thumb"></div>
-          </div>
-        </div>
-        <div class="slider-value" id="val-leftBrightness">100%</div>
-      </div>
-      <div class="row">
-        <div class="row-label"><span class="badge badge-right"></span>Right Brightness</div>
-        <div class="slider-wrap">
-          <div class="slider-track" data-slider="rightBrightness" data-min="0" data-max="1" data-value="1">
-            <div class="slider-fill"></div>
-            <div class="slider-thumb"></div>
-          </div>
-        </div>
-        <div class="slider-value" id="val-rightBrightness">100%</div>
-      </div>
-    </div>
-    <div id="page-2" class="page" style="display:none">
-      <div class="row">
-        <div class="row-label"><span class="badge badge-left"></span>Left Blur</div>
-        <div class="slider-wrap">
-          <div class="slider-track" data-slider="leftBlur" data-min="0" data-max="1" data-value="0">
-            <div class="slider-fill"></div>
-            <div class="slider-thumb"></div>
-          </div>
-        </div>
-        <div class="slider-value" id="val-leftBlur">0%</div>
-      </div>
-      <div class="row">
-        <div class="row-label"><span class="badge badge-right"></span>Right Blur</div>
-        <div class="slider-wrap">
-          <div class="slider-track" data-slider="rightBlur" data-min="0" data-max="1" data-value="0">
-            <div class="slider-fill"></div>
-            <div class="slider-thumb"></div>
-          </div>
-        </div>
-        <div class="slider-value" id="val-rightBlur">0%</div>
-      </div>
-    </div>
-    <div id="page-3" class="page" style="display:none">
-      <div class="row">
-        <div class="row-label"><span class="badge badge-none"></span>Screen Up/Down</div>
-        <div class="slider-wrap">
-          <div class="slider-track" data-slider="screenHeight" data-min="-0.5" data-max="0.5" data-value="0">
-            <div class="slider-fill"></div>
-            <div class="slider-thumb"></div>
-          </div>
-        </div>
-        <div class="slider-value" id="val-screenHeight">0.00</div>
-      </div>
-      <div class="row">
-        <div class="row-label"><span class="badge badge-none"></span>Screen Distance</div>
-        <div class="slider-wrap">
-          <div class="slider-track" data-slider="screenDistance" data-min="1.2" data-max="4" data-value="2">
-            <div class="slider-fill"></div>
-            <div class="slider-thumb"></div>
-          </div>
-        </div>
-        <div class="slider-value" id="val-screenDistance">2.0m</div>
-      </div>
-    </div>
-    <div id="page-4" class="page" style="display:none">
-      <div class="row">
-        <div class="row-label"><span class="badge badge-none"></span>Panel Left/Right</div>
-        <div class="slider-wrap">
-          <div class="slider-track" data-slider="panelX" data-min="-3" data-max="3" data-value="-2">
-            <div class="slider-fill"></div>
-            <div class="slider-thumb"></div>
-          </div>
-        </div>
-        <div class="slider-value" id="val-panelX">-2.0</div>
-      </div>
-      <div class="row">
-        <div class="row-label"><span class="badge badge-none"></span>Panel Up/Down</div>
-        <div class="slider-wrap">
-          <div class="slider-track" data-slider="panelY" data-min="0.7" data-max="2.2" data-value="1.0">
-            <div class="slider-fill"></div>
-            <div class="slider-thumb"></div>
-          </div>
-        </div>
-        <div class="slider-value" id="val-panelY">1.0</div>
-      </div>
-      <div class="row">
-        <div class="row-label"><span class="badge badge-none"></span>Panel Forward/Back</div>
-        <div class="slider-wrap">
-          <div class="slider-track" data-slider="panelZ" data-min="-3" data-max="-0.8" data-value="-1.5">
-            <div class="slider-fill"></div>
-            <div class="slider-thumb"></div>
-          </div>
-        </div>
-        <div class="slider-value" id="val-panelZ">-1.5</div>
-      </div>
-    </div>
-    <div class="buttons-row">
-      <button class="btn nav" id="prev-btn">◀ PREV</button>
-      <button class="btn nav" id="next-btn">NEXT ▶</button>
-    </div>
-    <div class="buttons-row">
-      <button class="btn swap" id="swap-btn">🔄 SWAP</button>
-    </div>
-    <div class="buttons-row">
-      <button class="btn toggle" id="toggle-btn">HIDE ▲</button>
-      <button class="btn exit" id="exit-btn">EXIT VR</button>
-    </div>
-    <div class="buttons-row">
-      <button class="btn" id="bg-toggle-btn">🌌 BG ON/OFF</button>
-    </div>
-    <div class="chip-row">
-      <span class="chip-label">Method:</span>
-      <button class="chip active" data-method="layers">M1</button>
-      <button class="chip" data-method="multiview">M2</button>
-      <button class="chip" data-method="onBeforeRender">M3</button>
-      <button class="chip" data-method="manualRender">M4</button>
-      <button class="chip" data-method="projectionDetect">M5</button>
-    </div>
-    <div class="chip-row">
-      <span class="chip-label">Timer:</span>
-      <button class="chip timer" data-time="0">OFF</button>
-      <button class="chip timer" data-time="5">5m</button>
-      <button class="chip timer" data-time="10">10m</button>
-      <button class="chip timer" data-time="15">15m</button>
-      <button class="chip timer" data-time="20">20m</button>
-      <span id="timer-display"></span>
-    </div>
-    <div id="safety-note">
-      <b>⚠️ Safety:</b> Weak eye (left) bright rakho, strong eye (right) dim/black karo. Dard ho to brightness wapas badhao. 5-10 min session, phir rest.
-    </div>
-  </div>
-</div>
+  <div class="row"><button id="play">Play</button><button id="vr" class="main" disabled>Enter VR</button></div>
+  <h2>Kamzor aankh</h2>
+  <div class="row"><button id="weakL">Left</button><button id="weakR">Right</button></div>
+  <div id="sliders"></div>
+  <h2>Timer <span id="time"></span></h2>
+  <div class="row" id="timers"></div>
+  <p>Eye doctor ki salah se use karo. Double vision, sar dard ya aankh mein dard ho to turant band karo.</p>
+</main>
 
 <script type="module">
 import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+const video = $('video');
+// key: label, min, max, step, default
+const DEF = {
+  lb:['Left brightness',0,1,.05,1], rb:['Right brightness',0,1,.05,.5],
+  lz:['Left blur',0,1,.05,0], rz:['Right blur',0,1,.05,0],
+  h:['Screen upar/neeche',-.8,.8,.1,0], d:['Screen doori (m)',1.2,4,.2,2]
+};
+let S = Object.fromEntries(Object.entries(DEF).map(([k,v]) => [k,v[4]])); S.weak = 'L';
+try { Object.assign(S, JSON.parse(localStorage.getItem('vret'))); } catch {}
 
-let scene, camera, renderer, videoTexture;
-let videoElement = document.getElementById('video-element');
-let videoPreview = document.getElementById('video-preview');
-let isVideoLoaded = false;
-let screenGroup = null;
-let vrPanel = null;
-let vrPageGroup = null;
-let vrExitButton = null;
-let vrToggleButton = null;
-let vrUnhideButton = null;
-let vrPrevButton = null;
-let vrNextButton = null;
-let vrBgToggleButton = null;
-let vrControls = {};
-let raycaster = new THREE.Raycaster();
-let tempMatrix = new THREE.Matrix4();
-let panelVisible = true;
-let leftMesh = null, rightMesh = null, singleMesh = null;
-let currentMethod = 'layers';
-let currentPage = 1;
-let totalPages = 4;
-let videoReadyFired = false;
-let timerInterval = null;
-let timerEndTime = null;
-let bgVisible = true;
-let theaterGroup = null;
-let panelDragging = false;
-let activeVRSlider = null;
+const show = k => k==='h'||k==='d' ? S[k].toFixed(1) : Math.round(S[k]*100)+'%';
 
-const videoAspect = { value: 16 / 9 };
-
-const vertexShader = `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+for (const [k,[name,min,max,step]] of Object.entries(DEF)) {
+  $('sliders').insertAdjacentHTML('beforeend',
+    `<label for="${k}">${name}<b id="v_${k}"></b></label><input type="range" id="${k}" min="${min}" max="${max}" step="${step}">`);
+  $(k).oninput = e => set(k, +e.target.value);
 }
-`;
-
-const fragBase = `
-uniform sampler2D videoTexture;
-uniform float brightness;
-uniform float blurAmount;
-uniform float videoAspect;
-varying vec2 vUv;
-vec4 applyBlur(vec2 uv, float amount) {
-  if (amount <= 0.001) return texture2D(videoTexture, uv);
-  vec2 texel = vec2(1.0 / 1280.0, 1.0 / 720.0) * amount * 8.0;
-  vec4 sum = vec4(0.0);
-  sum += texture2D(videoTexture, uv + vec2(-texel.x, -texel.y));
-  sum += texture2D(videoTexture, uv + vec2(0.0, -texel.y));
-  sum += texture2D(videoTexture, uv + vec2(texel.x, -texel.y));
-  sum += texture2D(videoTexture, uv + vec2(-texel.x, 0.0));
-  sum += texture2D(videoTexture, uv);
-  sum += texture2D(videoTexture, uv + vec2(texel.x, 0.0));
-  sum += texture2D(videoTexture, uv + vec2(-texel.x, texel.y));
-  sum += texture2D(videoTexture, uv + vec2(0.0, texel.y));
-  sum += texture2D(videoTexture, uv + vec2(texel.x, texel.y));
-  return sum / 9.0;
+function set(k, v) {
+  const [,min,max] = DEF[k];
+  S[k] = Math.round(Math.min(max, Math.max(min, v))*100)/100;
+  sync();
 }
-void main() {
-  float screenAspect = 16.0 / 9.0;
-  vec2 uv = vUv;
-  if (videoAspect < screenAspect) {
-    float scale = videoAspect / screenAspect;
-    uv.x = (vUv.x - 0.5) / scale + 0.5;
-  } else if (videoAspect > screenAspect) {
-    float scale = screenAspect / videoAspect;
-    uv.y = (vUv.y - 0.5) / scale + 0.5;
-  }
-  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-    gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-    return;
-  }
-  vec4 color = applyBlur(uv, blurAmount);
-  gl_FragColor = vec4(color.rgb * brightness, color.a);
+function setWeak(side) {
+  if (side === S.weak) return;
+  [S.lb,S.rb] = [S.rb,S.lb]; [S.lz,S.rz] = [S.rz,S.lz];
+  S.weak = side; sync();
 }
-`;
+$('weakL').onclick = () => setWeak('L');
+$('weakR').onclick = () => setWeak('R');
 
-const fragMultiview = `
-uniform sampler2D videoTexture;
-uniform float brightnessLeft;
-uniform float brightnessRight;
-uniform float blurLeft;
-uniform float blurRight;
-uniform float videoAspect;
-varying vec2 vUv;
-vec4 applyBlur(vec2 uv, float amount) {
-  if (amount <= 0.001) return texture2D(videoTexture, uv);
-  vec2 texel = vec2(1.0 / 1280.0, 1.0 / 720.0) * amount * 8.0;
-  vec4 sum = vec4(0.0);
-  sum += texture2D(videoTexture, uv + vec2(-texel.x, -texel.y));
-  sum += texture2D(videoTexture, uv + vec2(0.0, -texel.y));
-  sum += texture2D(videoTexture, uv + vec2(texel.x, -texel.y));
-  sum += texture2D(videoTexture, uv + vec2(-texel.x, 0.0));
-  sum += texture2D(videoTexture, uv);
-  sum += texture2D(videoTexture, uv + vec2(texel.x, 0.0));
-  sum += texture2D(videoTexture, uv + vec2(-texel.x, texel.y));
-  sum += texture2D(videoTexture, uv + vec2(0.0, texel.y));
-  sum += texture2D(videoTexture, uv + vec2(texel.x, texel.y));
-  return sum / 9.0;
-}
-void main() {
-  float brightness = 1.0;
-  float blur = 0.0;
-  #ifdef USE_MULTIVIEW
-    if (gl_ViewID_OVR == 0) { brightness = brightnessLeft; blur = blurLeft; }
-    else { brightness = brightnessRight; blur = blurRight; }
-  #else
-    brightness = (brightnessLeft + brightnessRight) * 0.5;
-    blur = (blurLeft + blurRight) * 0.5;
-  #endif
-  float screenAspect = 16.0 / 9.0;
-  vec2 uv = vUv;
-  if (videoAspect < screenAspect) {
-    float scale = videoAspect / screenAspect;
-    uv.x = (vUv.x - 0.5) / scale + 0.5;
-  } else if (videoAspect > screenAspect) {
-    float scale = screenAspect / videoAspect;
-    uv.y = (vUv.y - 0.5) / scale + 0.5;
-  }
-  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-    gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-    return;
-  }
-  vec4 color = applyBlur(uv, blur);
-  gl_FragColor = vec4(color.rgb * brightness, color.a);
-}
-`;
+/* ---------- 3D: left eye = layer 1, right eye = layer 2 ---------- */
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.xr.enabled = true;
+renderer.domElement.hidden = true;
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, .1, 50);
+camera.layers.enable(1);
+const tex = new THREE.VideoTexture(video);
 
-function formatValue(key, value) {
-  if (key === 'screenDistance') return value.toFixed(1) + 'm';
-  if (key === 'screenHeight') return value.toFixed(2);
-  if (key === 'panelX' || key === 'panelY' || key === 'panelZ') return value.toFixed(1);
-  return Math.round(value * 100) + '%';
-}
-
-function updateSliderVisual(track) {
-  const min = parseFloat(track.dataset.min);
-  const max = parseFloat(track.dataset.max);
-  const value = parseFloat(track.dataset.value);
-  const ratio = (value - min) / (max - min);
-  const fill = track.querySelector('.slider-fill');
-  const thumb = track.querySelector('.slider-thumb');
-  fill.style.width = (ratio * 100) + '%';
-  thumb.style.left = (ratio * 100) + '%';
-  const key = track.dataset.slider;
-  const valEl = document.getElementById('val-' + key);
-  if (valEl) valEl.textContent = formatValue(key, value);
-}
-
-function setSliderValue(track, value) {
-  const min = parseFloat(track.dataset.min);
-  const max = parseFloat(track.dataset.max);
-  value = Math.max(min, Math.min(max, value));
-  track.dataset.value = value;
-  updateSliderVisual(track);
-  const key = track.dataset.slider;
-  if (vrControls[key]) {
-    vrControls[key].userData.value = value;
-    updateRowVisual(vrControls[key]);
-  }
-  if (key === 'leftBrightness' || key === 'rightBrightness') {
-    applyPreviewFilter();
-  }
-}
-
-function applyPreviewFilter() {
-  const lb = parseFloat(document.querySelector('[data-slider="leftBrightness"]').dataset.value);
-  const rb = parseFloat(document.querySelector('[data-slider="rightBrightness"]').dataset.value);
-  const avg = (lb + rb) / 2;
-  videoPreview.style.filter = `brightness(${avg})`;
-}
-
-function handleSliderPointer(track, clientX) {
-  const rect = track.getBoundingClientRect();
-  const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-  const min = parseFloat(track.dataset.min);
-  const max = parseFloat(track.dataset.max);
-  setSliderValue(track, min + ratio * (max - min));
-}
-
-document.querySelectorAll('.slider-track').forEach(track => {
-  updateSliderVisual(track);
-  let dragging = false;
-  track.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    if (track.dataset.slider.startsWith('panel')) panelDragging = true;
-    track.setPointerCapture(e.pointerId);
-    handleSliderPointer(track, e.clientX);
-  });
-  track.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    handleSliderPointer(track, e.clientX);
-  });
-  track.addEventListener('pointerup', (e) => {
-    dragging = false;
-    panelDragging = false;
-    try { track.releasePointerCapture(e.pointerId); } catch (_) {}
-  });
-  track.addEventListener('pointercancel', () => { dragging = false; panelDragging = false; });
-});
-
-document.getElementById('swap-btn').addEventListener('click', () => {
-  const left = document.querySelector('[data-slider="leftBrightness"]');
-  const right = document.querySelector('[data-slider="rightBrightness"]');
-  const lv = left.dataset.value, rv = right.dataset.value;
-  setSliderValue(left, parseFloat(rv));
-  setSliderValue(right, parseFloat(lv));
-  const lb = document.querySelector('[data-slider="leftBlur"]');
-  const rb = document.querySelector('[data-slider="rightBlur"]');
-  const lbv = lb.dataset.value, rbv = rb.dataset.value;
-  setSliderValue(lb, parseFloat(rbv));
-  setSliderValue(rb, parseFloat(lbv));
-});
-
-function updatePageVisibility() {
-  for (let i = 1; i <= totalPages; i++) {
-    const p = document.getElementById('page-' + i);
-    if (p) p.style.display = (i === currentPage) ? 'block' : 'none';
-  }
-  const info = document.getElementById('page-info');
-  if (info) info.textContent = `Page ${currentPage} / ${totalPages}`;
-  if (vrPageGroup) {
-    for (let i = 1; i <= totalPages; i++) {
-      const pg = vrPageGroup.userData['page' + i];
-      if (pg) pg.visible = (i === currentPage);
-    }
-  }
-}
-
-document.getElementById('prev-btn').addEventListener('click', () => {
-  currentPage = currentPage <= 1 ? totalPages : currentPage - 1;
-  updatePageVisibility();
-});
-
-document.getElementById('next-btn').addEventListener('click', () => {
-  currentPage = currentPage >= totalPages ? 1 : currentPage + 1;
-  updatePageVisibility();
-});
-
-let panelHidden = false;
-document.getElementById('toggle-btn').addEventListener('click', () => {
-  panelHidden = !panelHidden;
-  const panel = document.querySelector('.panel');
-  const rows = panel.querySelectorAll('.page, .buttons-row, .chip-row, #safety-note, .page-info');
-  rows.forEach(r => r.style.display = panelHidden ? 'none' : '');
-  if (!panelHidden) updatePageVisibility();
-  document.getElementById('toggle-btn').textContent = panelHidden ? 'SHOW ▼' : 'HIDE ▲';
-});
-
-document.getElementById('exit-btn').addEventListener('click', () => {
-  const session = renderer.xr.getSession();
-  if (session) session.end();
-});
-
-document.getElementById('bg-toggle-btn').addEventListener('click', () => {
-  bgVisible = !bgVisible;
-  if (theaterGroup) theaterGroup.visible = bgVisible;
-  if (bgVisible) scene.background = null;
-  else scene.background = new THREE.Color(0x000000);
-});
-
-function makeLabelMat(text, width, height, fontSize, bgColor) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width; canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (bgColor) { ctx.fillStyle = bgColor; ctx.fillRect(0, 0, width, height); }
-  ctx.fillStyle = '#dce6ff';
-  ctx.font = `bold ${fontSize}px Arial`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, width / 2, height / 2);
-  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true });
-}
-
-function makeVRRow(label, min, max, value, width, height) {
-  const group = new THREE.Group();
-  group.add(new THREE.Mesh(new THREE.PlaneGeometry(width, height),
-    new THREE.MeshBasicMaterial({ color: 0x1a2238, transparent: true, opacity: 0.9 })));
-  const labelMesh = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.55, height * 0.45),
-    makeLabelMat(label, 256, 48, 18, null));
-  labelMesh.position.set(-width * 0.2, 0, 0.01);
-  group.add(labelMesh);
-  const trackW = width * 0.45, trackH = height * 0.16;
-  const track = new THREE.Mesh(new THREE.PlaneGeometry(trackW, trackH),
-    new THREE.MeshBasicMaterial({ color: 0x3a4a6a }));
-  track.position.set(width * 0.22, 0, 0.01);
-  group.add(track);
-  const fill = new THREE.Mesh(new THREE.PlaneGeometry(trackW, trackH),
-    new THREE.MeshBasicMaterial({ color: 0x4c9aff }));
-  fill.position.set(width * 0.22, 0, 0.02);
-  group.add(fill);
-  const thumb = new THREE.Mesh(new THREE.CircleGeometry(height * 0.22, 16),
-    new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  thumb.position.set(width * 0.22 - trackW / 2, 0, 0.03);
-  group.add(thumb);
-  const valMesh = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.14, height * 0.35),
-    makeLabelMat('100%', 128, 32, 14, null));
-  valMesh.position.set(width * 0.44, 0, 0.01);
-  group.add(valMesh);
-  group.userData = { type: 'slider', min, max, value, trackW, trackCenterX: width * 0.22, fill, thumb, valMesh };
-  return group;
-}
-
-function updateRowVisual(row) {
-  const d = row.userData;
-  const ratio = (d.value - d.min) / (d.max - d.min);
-  d.thumb.position.x = d.trackCenterX - d.trackW / 2 + ratio * d.trackW;
-  d.fill.scale.x = ratio;
-  d.fill.position.x = d.trackCenterX - d.trackW / 2 + (ratio * d.trackW) / 2;
-  let text;
-  if (d.max === 1 && d.min <= 0.0) text = Math.round(d.value * 100) + '%';
-  else if (d.max === 4.0) text = d.value.toFixed(1) + 'm';
-  else text = d.value.toFixed(2);
-  const newMat = makeLabelMat(text, 128, 32, 14, null);
-  d.valMesh.material.dispose();
-  d.valMesh.material = newMat;
-}
-
-function createVRPanel() {
-  const panel = new THREE.Group();
-  const panelW = 2.6, panelH = 1.4;
-  panel.add(new THREE.Mesh(new THREE.PlaneGeometry(panelW, panelH),
-    new THREE.MeshBasicMaterial({ color: 0x0e1626, transparent: true, opacity: 0.94 })));
-  const border = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(panelW, panelH)),
-    new THREE.LineBasicMaterial({ color: 0x2a4a8a }));
-  border.position.z = 0.005;
-  panel.add(border);
-  const title = new THREE.Mesh(new THREE.PlaneGeometry(panelW * 0.5, 0.12),
-    makeLabelMat('VR CONTROLS', 512, 48, 24, null));
-  title.position.set(0, panelH / 2 - 0.12, 0.01);
-  panel.add(title);
-
-  const pageGroup = new THREE.Group();
-  panel.add(pageGroup);
-  vrPageGroup = pageGroup;
-
-  const page1 = new THREE.Group();
-  const p1r1 = makeVRRow('Left Brightness', 0.0, 1, 1, panelW * 0.9, 0.18);
-  p1r1.position.set(0, 0.35, 0.02);
-  p1r1.userData.key = 'leftBrightness';
-  page1.add(p1r1);
-  vrControls.leftBrightness = p1r1;
-  updateRowVisual(p1r1);
-  const p1r2 = makeVRRow('Right Brightness', 0.0, 1, 1, panelW * 0.9, 0.18);
-  p1r2.position.set(0, 0.1, 0.02);
-  p1r2.userData.key = 'rightBrightness';
-  page1.add(p1r2);
-  vrControls.rightBrightness = p1r2;
-  updateRowVisual(p1r2);
-  pageGroup.add(page1);
-  pageGroup.userData.page1 = page1;
-
-  const page2 = new THREE.Group();
-  const p2r1 = makeVRRow('Left Blur', 0, 1, 0, panelW * 0.9, 0.18);
-  p2r1.position.set(0, 0.35, 0.02);
-  p2r1.userData.key = 'leftBlur';
-  page2.add(p2r1);
-  vrControls.leftBlur = p2r1;
-  updateRowVisual(p2r1);
-  const p2r2 = makeVRRow('Right Blur', 0, 1, 0, panelW * 0.9, 0.18);
-  p2r2.position.set(0, 0.1, 0.02);
-  p2r2.userData.key = 'rightBlur';
-  page2.add(p2r2);
-  vrControls.rightBlur = p2r2;
-  updateRowVisual(p2r2);
-  pageGroup.add(page2);
-  pageGroup.userData.page2 = page2;
-
-  const page3 = new THREE.Group();
-  const p3r1 = makeVRRow('Screen Up/Down', -0.5, 0.5, 0, panelW * 0.9, 0.18);
-  p3r1.position.set(0, 0.35, 0.02);
-  p3r1.userData.key = 'screenHeight';
-  page3.add(p3r1);
-  vrControls.screenHeight = p3r1;
-  updateRowVisual(p3r1);
-  const p3r2 = makeVRRow('Screen Distance', 1.2, 4.0, 2.0, panelW * 0.9, 0.18);
-  p3r2.position.set(0, 0.1, 0.02);
-  p3r2.userData.key = 'screenDistance';
-  page3.add(p3r2);
-  vrControls.screenDistance = p3r2;
-  updateRowVisual(p3r2);
-  pageGroup.add(page3);
-  pageGroup.userData.page3 = page3;
-
-  const page4 = new THREE.Group();
-  const p4r1 = makeVRRow('Panel Left/Right', -3, 3, -2, panelW * 0.9, 0.18);
-  p4r1.position.set(0, 0.4, 0.02);
-  p4r1.userData.key = 'panelX';
-  page4.add(p4r1);
-  vrControls.panelX = p4r1;
-  updateRowVisual(p4r1);
-  const p4r2 = makeVRRow('Panel Up/Down', 0.7, 2.2, 1.0, panelW * 0.9, 0.18);
-  p4r2.position.set(0, 0.15, 0.02);
-  p4r2.userData.key = 'panelY';
-  page4.add(p4r2);
-  vrControls.panelY = p4r2;
-  updateRowVisual(p4r2);
-  const p4r3 = makeVRRow('Panel Fwd/Back', -3, -0.8, -1.5, panelW * 0.9, 0.18);
-  p4r3.position.set(0, -0.1, 0.02);
-  p4r3.userData.key = 'panelZ';
-  page4.add(p4r3);
-  vrControls.panelZ = p4r3;
-  updateRowVisual(p4r3);
-  pageGroup.add(page4);
-  pageGroup.userData.page4 = page4;
-
-  const navY = -0.35;
-  vrPrevButton = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.14),
-    makeLabelMat('◀ PREV', 128, 48, 14, '#2a3a6a'));
-  vrPrevButton.position.set(-0.4, navY, 0.02);
-  vrPrevButton.userData.type = 'prev';
-  panel.add(vrPrevButton);
-
-  vrNextButton = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.14),
-    makeLabelMat('NEXT ▶', 128, 48, 14, '#2a3a6a'));
-  vrNextButton.position.set(0.4, navY, 0.02);
-  vrNextButton.userData.type = 'next';
-  panel.add(vrNextButton);
-
-  const swapMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.14),
-    makeLabelMat('SWAP', 128, 48, 14, '#4c9aff'));
-  swapMesh.position.set(-0.4, -0.52, 0.02);
-  swapMesh.userData.type = 'swap';
-  panel.add(swapMesh);
-  vrControls.swap = swapMesh;
-
-  vrToggleButton = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.14),
-    makeLabelMat('HIDE', 128, 48, 14, '#1a3a6a'));
-  vrToggleButton.position.set(0, -0.52, 0.02);
-  vrToggleButton.userData.type = 'toggle';
-  panel.add(vrToggleButton);
-
-  vrExitButton = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.14),
-    makeLabelMat('EXIT', 128, 48, 14, '#ff5252'));
-  vrExitButton.position.set(0.4, -0.52, 0.02);
-  vrExitButton.userData.type = 'exit';
-  panel.add(vrExitButton);
-
-  vrBgToggleButton = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.14),
-    makeLabelMat('BG ON/OFF', 256, 48, 14, '#3a2a5a'));
-  vrBgToggleButton.position.set(0, -0.72, 0.02);
-  vrBgToggleButton.userData.type = 'bg';
-  panel.add(vrBgToggleButton);
-
-  panel.position.set(-2.0, 1.0, -1.5);
-  vrPanel = panel;
-  scene.add(vrPanel);
-
-  const unhide = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.16),
-    makeLabelMat('SHOW CONTROLS', 256, 48, 16, '#1a3a6a'));
-  unhide.position.set(-2.0, 1.0, -1.5);
-  unhide.userData.type = 'unhide';
-  unhide.visible = false;
-  scene.add(unhide);
-  vrUnhideButton = unhide;
-
-  updatePageVisibility();
-}
-
-function handleControllerSelect(controller) {
-  tempMatrix.identity().extractRotation(controller.matrixWorld);
-  raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
-  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
-
-  const targets = [];
-  if (vrPanel && panelVisible) {
-    Object.values(vrControls).forEach(s => {
-      if (s && s.userData && s.userData.type === 'slider') targets.push(s);
-    });
-    if (vrExitButton) targets.push(vrExitButton);
-    if (vrPrevButton) targets.push(vrPrevButton);
-    if (vrNextButton) targets.push(vrNextButton);
-    if (vrToggleButton) targets.push(vrToggleButton);
-    if (vrBgToggleButton) targets.push(vrBgToggleButton);
-  } else if (vrUnhideButton) {
-    targets.push(vrUnhideButton);
-  }
-
-  const intersects = raycaster.intersectObjects(targets, true);
-  if (intersects.length === 0) return;
-
-  let obj = intersects[0].object;
-  while (obj.parent && !obj.userData.type && obj.parent !== vrPanel) obj = obj.parent;
-
-  if (obj === vrUnhideButton || obj.userData.type === 'unhide') {
-    panelVisible = true;
-    if (vrPanel) vrPanel.visible = true;
-    if (vrUnhideButton) vrUnhideButton.visible = false;
-    return;
-  }
-  if (obj === vrBgToggleButton || obj.userData.type === 'bg') {
-    bgVisible = !bgVisible;
-    if (theaterGroup) theaterGroup.visible = bgVisible;
-    if (bgVisible) scene.background = null;
-    else scene.background = new THREE.Color(0x000000);
-    return;
-  }
-  if (obj === vrToggleButton || obj.userData.type === 'toggle') {
-    panelVisible = false;
-    if (vrPanel) vrPanel.visible = false;
-    if (vrUnhideButton) {
-      vrUnhideButton.visible = true;
-      vrUnhideButton.position.copy(vrPanel.position);
-    }
-    return;
-  }
-  if (obj === vrExitButton || obj.userData.type === 'exit') {
-    const session = renderer.xr.getSession();
-    if (session) session.end();
-    return;
-  }
-  if (obj === vrPrevButton || obj.userData.type === 'prev') {
-    currentPage = currentPage <= 1 ? totalPages : currentPage - 1;
-    updatePageVisibility();
-    return;
-  }
-  if (obj === vrNextButton || obj.userData.type === 'next') {
-    currentPage = currentPage >= totalPages ? 1 : currentPage + 1;
-    updatePageVisibility();
-    return;
-  }
-  if (obj === vrControls.swap || obj.userData.type === 'swap') {
-    const left = document.querySelector('[data-slider="leftBrightness"]');
-    const right = document.querySelector('[data-slider="rightBrightness"]');
-    const lv = left.dataset.value, rv = right.dataset.value;
-    setSliderValue(left, parseFloat(rv));
-    setSliderValue(right, parseFloat(lv));
-    const lb = document.querySelector('[data-slider="leftBlur"]');
-    const rb = document.querySelector('[data-slider="rightBlur"]');
-    const lbv = lb.dataset.value, rbv = rb.dataset.value;
-    setSliderValue(lb, parseFloat(rbv));
-    setSliderValue(rb, parseFloat(lbv));
-    return;
-  }
-  if (obj.userData.type === 'slider') {
-    obj.updateMatrixWorld(true);
-    const localPoint = obj.worldToLocal(intersects[0].point.clone());
-    const d = obj.userData;
-    const ratio = Math.max(0, Math.min(1, (localPoint.x - (d.trackCenterX - d.trackW / 2)) / d.trackW));
-    const newVal = d.min + ratio * (d.max - d.min);
-    d.value = newVal;
-    updateRowVisual(obj);
-    const domTrack = document.querySelector(`[data-slider="${d.key}"]`);
-    if (domTrack) {
-      domTrack.dataset.value = newVal;
-      updateSliderVisual(domTrack);
-    }
-    if (d.key === 'leftBrightness' || d.key === 'rightBrightness') {
-      applyPreviewFilter();
-    }
-    if (d.key.startsWith('panel')) {
-      panelDragging = true;
-      activeVRSlider = obj;
-    }
-  }
-}
-
-function handleControllerRelease() {
-  if (activeVRSlider) {
-    panelDragging = false;
-    activeVRSlider = null;
-  }
-}
-
-function getVals() {
-  return {
-    lb: vrControls.leftBrightness?.userData.value ?? 1,
-    rb: vrControls.rightBrightness?.userData.value ?? 1,
-    lbl: vrControls.leftBlur?.userData.value ?? 0,
-    rbl: vrControls.rightBlur?.userData.value ?? 0,
-    dist: vrControls.screenDistance?.userData.value ?? 2.0,
-    height: vrControls.screenHeight?.userData.value ?? 0,
-    panelX: vrControls.panelX?.userData.value ?? -2.0,
-    panelY: vrControls.panelY?.userData.value ?? 1.0,
-    panelZ: vrControls.panelZ?.userData.value ?? -1.5
-  };
-}
-
-function makeSingleMat() {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      videoTexture: { value: videoTexture },
-      brightness: { value: 1.0 },
-      blurAmount: { value: 0.0 },
-      videoAspect: videoAspect
-    },
-    vertexShader, fragmentShader: fragBase, side: THREE.DoubleSide
-  });
-}
-
-function makeMultiviewMat() {
-  const defines = {};
-  if (renderer.xr && 'multiview' in renderer.xr && renderer.xr.multiview) defines['USE_MULTIVIEW'] = '1';
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      videoTexture: { value: videoTexture },
-      brightnessLeft: { value: 1.0 },
-      brightnessRight: { value: 1.0 },
-      blurLeft: { value: 0.0 },
-      blurRight: { value: 0.0 },
-      videoAspect: videoAspect
-    },
-    vertexShader, fragmentShader: fragMultiview, defines, side: THREE.DoubleSide
-  });
-}
-
-function clearStereoMeshes() {
-  if (leftMesh) { screenGroup.remove(leftMesh); leftMesh = null; }
-  if (rightMesh) { screenGroup.remove(rightMesh); rightMesh = null; }
-  if (singleMesh) { screenGroup.remove(singleMesh); singleMesh = null; }
-}
-
-function buildStereoForMethod(method) {
-  clearStereoMeshes();
-  const geo = new THREE.PlaneGeometry(3.2, 1.8);
-  if (method === 'multiview') {
-    singleMesh = new THREE.Mesh(geo, makeMultiviewMat());
-    screenGroup.add(singleMesh);
-  } else if (method === 'layers') {
-    leftMesh = new THREE.Mesh(geo, makeSingleMat());
-    leftMesh.layers.set(1);
-    screenGroup.add(leftMesh);
-    rightMesh = new THREE.Mesh(geo, makeSingleMat());
-    rightMesh.layers.set(2);
-    screenGroup.add(rightMesh);
-  } else if (method === 'onBeforeRender') {
-    leftMesh = new THREE.Mesh(geo, makeSingleMat());
-    leftMesh.onBeforeRender = function(r, s, cam) {
-      const xrCam = r.xr.getCamera();
-      const v = getVals();
-      if (xrCam && xrCam.cameras && xrCam.cameras.length === 2) {
-        if (cam === xrCam.cameras[0]) {
-          this.material.uniforms.brightness.value = v.lb;
-          this.material.uniforms.blurAmount.value = v.lbl;
-        } else if (cam === xrCam.cameras[1]) {
-          this.material.uniforms.brightness.value = v.rb;
-          this.material.uniforms.blurAmount.value = v.rbl;
-        }
+const eyes = [1,2].map(layer => {
+  const mat = new THREE.ShaderMaterial({
+    uniforms:{map:{value:tex}, bright:{value:1}, blur:{value:0}},
+    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform sampler2D map;uniform float bright,blur;varying vec2 vUv;
+    void main(){
+      vec2 t=vec2(1./1280.,1./720.)*blur*5.;
+      vec3 c=vec3(0.);float n=0.;
+      for(int x=-3;x<=3;x++)for(int y=-3;y<=3;y++){
+        float w=exp(-float(x*x+y*y)/6.);
+        c+=texture2D(map,vUv+t*vec2(x,y)).rgb*w;n+=w;
       }
-    };
-    screenGroup.add(leftMesh);
-  } else if (method === 'manualRender') {
-    leftMesh = new THREE.Mesh(geo, makeSingleMat());
-    screenGroup.add(leftMesh);
-    rightMesh = new THREE.Mesh(geo, makeSingleMat());
-    screenGroup.add(rightMesh);
-  } else if (method === 'projectionDetect') {
-    leftMesh = new THREE.Mesh(geo, makeSingleMat());
-    leftMesh.onBeforeRender = function(r, s, cam) {
-      const v = getVals();
-      if (cam.projectionMatrix) {
-        const e = cam.projectionMatrix.elements;
-        if (e[8] < 0) {
-          this.material.uniforms.brightness.value = v.rb;
-          this.material.uniforms.blurAmount.value = v.rbl;
-        } else {
-          this.material.uniforms.brightness.value = v.lb;
-          this.material.uniforms.blurAmount.value = v.lbl;
-        }
-      }
-    };
-    screenGroup.add(leftMesh);
-  }
-}
-
-function updateVideoAspect() {
-  if (videoElement.videoWidth && videoElement.videoHeight) {
-    videoAspect.value = videoElement.videoWidth / videoElement.videoHeight;
-  }
-}
-
-function onVideoReady() {
-  if (videoReadyFired) return;
-  videoReadyFired = true;
-  isVideoLoaded = true;
-  updateVideoAspect();
-  document.getElementById('status-badge').textContent = '✅ Video ready';
-  if (!videoTexture) {
-    videoTexture = new THREE.VideoTexture(videoElement);
-    videoTexture.minFilter = THREE.LinearFilter;
-    videoTexture.magFilter = THREE.LinearFilter;
-    videoTexture.colorSpace = THREE.SRGBColorSpace;
-    buildStereoForMethod(currentMethod);
-  }
-  document.getElementById('upload-screen').classList.add('hidden');
-  document.getElementById('mobile-ui').classList.remove('hidden');
-}
-
-function createTheaterBackground() {
-  const group = new THREE.Group();
-  const domeMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    uniforms: {
-      topColor: { value: new THREE.Color(0x2a0a0a) },
-      midColor: { value: new THREE.Color(0x3a1010) },
-      bottomColor: { value: new THREE.Color(0x0a0505) }
-    },
-    vertexShader: `varying vec3 vPos; void main() { vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `
-      uniform vec3 topColor; uniform vec3 midColor; uniform vec3 bottomColor;
-      varying vec3 vPos;
-      void main() {
-        float h = normalize(vPos).y;
-        vec3 col;
-        if (h > 0.0) col = mix(midColor, topColor, h);
-        else col = mix(midColor, bottomColor, -h);
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `
+      gl_FragColor=vec4(c/n*bright,1.);
+    }`
   });
-  group.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 32), domeMat));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1,1), mat);
+  mesh.layers.set(layer);
+  scene.add(mesh);
+  return mesh;
+});
 
-  const curtainMat = new THREE.ShaderMaterial({
-    side: THREE.DoubleSide,
-    uniforms: {
-      color1: { value: new THREE.Color(0x4a1010) },
-      color2: { value: new THREE.Color(0x2a0808) }
-    },
-    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `
-      uniform vec3 color1; uniform vec3 color2;
-      varying vec2 vUv;
-      void main() {
-        float fold = sin(vUv.x * 30.0) * 0.5 + 0.5;
-        vec3 col = mix(color1, color2, fold * 0.4);
-        col *= 0.7 + 0.3 * sin(vUv.y * 3.14159);
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `
+/* ---------- VR panel: one canvas, hit-tested by UV ---------- */
+const pc = Object.assign(document.createElement('canvas'), {width:600, height:620});
+const g = pc.getContext('2d');
+const ptex = new THREE.CanvasTexture(pc);
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(.75,.775), new THREE.MeshBasicMaterial({map:ptex}));
+panel.position.set(-.9, 1.2, -1.3);
+panel.rotation.y = .55;
+scene.add(panel);
+let buttons = [];
+function btn(x,y,w,text,fn) {
+  g.fillStyle = '#252d3d'; g.fillRect(x,y,w,64);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(text, x+w/2, y+42);
+  buttons.push({x,y,w,fn});
+}
+function drawPanel() {
+  buttons = [];
+  g.fillStyle = '#10141c'; g.fillRect(0,0,600,620);
+  g.font = '26px system-ui';
+  Object.keys(DEF).forEach((k,i) => {
+    const y = 14 + i*76;
+    btn(14,y,80,'−', () => set(k, S[k]-DEF[k][3]));
+    btn(506,y,80,'+', () => set(k, S[k]+DEF[k][3]));
+    g.fillText(`${DEF[k][0]}: ${show(k)}`, 300, y+42);
   });
-  const curtainGeo = new THREE.PlaneGeometry(16, 6);
-  const leftCurtain = new THREE.Mesh(curtainGeo, curtainMat);
-  leftCurtain.position.set(-5, 3, -4);
-  leftCurtain.rotation.y = 0.4;
-  group.add(leftCurtain);
-  const rightCurtain = new THREE.Mesh(curtainGeo, curtainMat);
-  rightCurtain.position.set(5, 3, -4);
-  rightCurtain.rotation.y = -0.4;
-  group.add(rightCurtain);
-
-  const floorMat = new THREE.MeshBasicMaterial({ color: 0x1a0a0a });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), floorMat);
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = 0;
-  group.add(floor);
-
-  return group;
+  btn(14,474,186,'Play / Pause', toggle);
+  btn(207,474,186,'Aankh badlo', () => setWeak(S.weak==='L'?'R':'L'));
+  btn(400,474,186,'Recenter', recenter);
+  btn(14,546,283,'Panel chhupao', () => panel.visible = false);
+  btn(303,546,283,'VR se bahar', () => renderer.xr.getSession()?.end());
+  ptex.needsUpdate = true;
 }
 
-function initThree() {
-  scene = new THREE.Scene();
-  theaterGroup = createTheaterBackground();
-  scene.add(theaterGroup);
+function sync() {
+  for (const k in DEF) { $(k).value = S[k]; $('v_'+k).textContent = show(k); }
+  $('weakL').className = S.weak==='L' ? 'on' : '';
+  $('weakR').className = S.weak==='R' ? 'on' : '';
+  const a = video.videoWidth / video.videoHeight || 16/9;
+  const w = a > 16/9 ? 2.4 : 1.35*a;
+  eyes.forEach((m,i) => {
+    m.scale.set(w, w/a, 1);
+    m.position.set(0, 1.5+S.h, -S.d);
+    m.material.uniforms.bright.value = i ? S.rb : S.lb;
+    m.material.uniforms.blur.value = i ? S.rz : S.lz;
+  });
+  drawPanel();
+  try { localStorage.setItem('vret', JSON.stringify(S)); } catch {}
+}
+function recenter() {
+  const y = renderer.xr.getCamera().position.y;
+  if (y) set('h', y - 1.5);
+}
 
-  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-  camera.position.set(0, 1.6, 0);
-  renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(window.devicePixelRatio);
-  renderer.xr.enabled = true;
-  renderer.domElement.style.position = 'fixed';
-  renderer.domElement.style.top = '0';
-  renderer.domElement.style.left = '0';
-  renderer.domElement.style.zIndex = '1';
-  renderer.domElement.style.display = 'none';
-  document.body.appendChild(renderer.domElement);
+/* ---------- controllers ---------- */
+const ray = new THREE.Raycaster(), m4 = new THREE.Matrix4();
+for (const i of [0,1]) {
+  const c = renderer.xr.getController(i);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(
+    [new THREE.Vector3(), new THREE.Vector3(0,0,-2)]));
+  line.layers.enable(1); c.add(line); scene.add(c);
+  c.addEventListener('select', () => {
+    if (!panel.visible) { panel.visible = true; return; }
+    m4.identity().extractRotation(c.matrixWorld);
+    ray.ray.origin.setFromMatrixPosition(c.matrixWorld);
+    ray.ray.direction.set(0,0,-1).applyMatrix4(m4);
+    const hit = ray.intersectObject(panel)[0];
+    if (!hit) return;
+    const x = hit.uv.x*600, y = (1-hit.uv.y)*620;
+    buttons.find(b => x>=b.x && x<=b.x+b.w && y>=b.y && y<=b.y+64)?.fn();
+  });
+}
 
+/* ---------- video, preview, VR, timer ---------- */
+let url;
+$('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(f);
+  $('msg').textContent = '';
+  video.src = url;
+  video.play().catch(() => {});
+};
+video.onloadedmetadata = () => { $('app').hidden = false; sync(); };
+video.onerror = () => $('msg').textContent = 'Ye video nahi chala. MP4 (H.264) try karo.';
+function toggle() { video.paused ? video.play() : video.pause(); }
+video.onplay = () => $('play').textContent = 'Pause';
+video.onpause = () => $('play').textContent = 'Play';
+$('play').onclick = toggle;
+
+function preview() {
+  [['cL',S.lb,S.lz],['cR',S.rb,S.rz]].forEach(([id,b,z]) => {
+    const c = $(id), x = c.getContext('2d');
+    c.style.filter = `brightness(${b}) blur(${z*4}px)`;
+    const a = video.videoWidth / video.videoHeight || 16/9;
+    const w = Math.min(c.width, c.height*a), h = w/a;
+    x.clearRect(0,0,c.width,c.height);
+    x.drawImage(video, (c.width-w)/2, (c.height-h)/2, w, h);
+  });
+}
+setInterval(() => { if (!renderer.xr.isPresenting && video.readyState > 1) preview(); }, 66);
+
+navigator.xr?.isSessionSupported('immersive-vr').then(ok => {
+  $('vr').disabled = !ok;
+  if (!ok) $('msg').textContent = 'Is device/browser mein VR support nahi hai.';
+}) ?? ($('msg').textContent = 'VR ke liye https link aur WebXR browser chahiye.');
+
+$('vr').onclick = async () => {
   try {
-    const gl = renderer.getContext();
-    if (gl.getExtension('OVR_multiview2') && renderer.xr && 'multiview' in renderer.xr) {
-      renderer.xr.multiview = true;
-    }
-  } catch (e) {}
+    const s = await navigator.xr.requestSession('immersive-vr', {optionalFeatures:['local-floor']});
+    await renderer.xr.setSession(s);
+    panel.visible = true;
+    video.play();
+    renderer.setAnimationLoop(() => renderer.render(scene, camera));
+    s.addEventListener('end', () => renderer.setAnimationLoop(null));
+  } catch (err) { $('msg').textContent = 'VR start nahi hua: ' + err.message; }
+};
 
-  screenGroup = new THREE.Group();
-  screenGroup.position.set(0, 1.6, -2);
-  scene.add(screenGroup);
-
-  const frame = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.PlaneGeometry(3.26, 1.86)),
-    new THREE.LineBasicMaterial({ color: 0xaa8844 })
-  );
-  frame.position.z = 0.01;
-  screenGroup.add(frame);
-
-  const frameInner = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.PlaneGeometry(3.12, 1.76)),
-    new THREE.LineBasicMaterial({ color: 0x665522 })
-  );
-  frameInner.position.z = 0.005;
-  screenGroup.add(frameInner);
-
-  createVRPanel();
-
-  for (let i = 0; i < 2; i++) {
-    const controller = renderer.xr.getController(i);
-    const ray = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-5)]),
-      new THREE.LineBasicMaterial({ color: 0x4c9aff, transparent: true, opacity: 0.75 })
-    );
-    controller.add(ray);
-    controller.addEventListener('selectstart', () => ray.material.color.set(0x00ff88));
-    controller.addEventListener('selectend', () => {
-      ray.material.color.set(0x4c9aff);
-      handleControllerRelease();
-    });
-    controller.addEventListener('select', () => handleControllerSelect(controller));
-    scene.add(controller);
-  }
-
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-
-  renderer.setAnimationLoop(animate);
-}
-
-function animate() {
-  if (!renderer) return;
-  const v = getVals();
-
-  if (currentMethod === 'multiview' && singleMesh) {
-    singleMesh.material.uniforms.brightnessLeft.value = v.lb;
-    singleMesh.material.uniforms.brightnessRight.value = v.rb;
-    singleMesh.material.uniforms.blurLeft.value = v.lbl;
-    singleMesh.material.uniforms.blurRight.value = v.rbl;
-    singleMesh.material.uniforms.videoAspect.value = videoAspect.value;
-  }
-  if (currentMethod === 'layers') {
-    const xrCam = renderer.xr.getCamera && renderer.xr.getCamera();
-    if (xrCam && xrCam.cameras && xrCam.cameras.length === 2) {
-      xrCam.cameras[0].layers.enable(1);
-      xrCam.cameras[1].layers.enable(2);
-      xrCam.cameras[0].layers.disable(2);
-      xrCam.cameras[1].layers.disable(1);
-    }
-    if (leftMesh) { leftMesh.material.uniforms.brightness.value = v.lb; leftMesh.material.uniforms.blurAmount.value = v.lbl; leftMesh.material.uniforms.videoAspect.value = videoAspect.value; }
-    if (rightMesh) { rightMesh.material.uniforms.brightness.value = v.rb; rightMesh.material.uniforms.blurAmount.value = v.rbl; rightMesh.material.uniforms.videoAspect.value = videoAspect.value; }
-  }
-  if (currentMethod === 'manualRender') {
-    if (leftMesh) { leftMesh.material.uniforms.brightness.value = v.lb; leftMesh.material.uniforms.blurAmount.value = v.lbl; leftMesh.material.uniforms.videoAspect.value = videoAspect.value; }
-    if (rightMesh) { rightMesh.material.uniforms.brightness.value = v.rb; rightMesh.material.uniforms.blurAmount.value = v.rbl; rightMesh.material.uniforms.videoAspect.value = videoAspect.value; }
-  }
-  if (currentMethod === 'projectionDetect' && leftMesh) {
-    leftMesh.material.uniforms.videoAspect.value = videoAspect.value;
-  }
-
-  if (screenGroup) {
-    screenGroup.position.z = -v.dist;
-    screenGroup.position.y = 1.6 + v.height * 0.8;
-  }
-  if (vrPanel) {
-    vrPanel.position.set(v.panelX, v.panelY, v.panelZ);
-  }
-  if (vrUnhideButton && vrUnhideButton.visible) {
-    vrUnhideButton.position.set(v.panelX, v.panelY, v.panelZ);
-  }
-  if (videoTexture) videoTexture.needsUpdate = true;
-  renderer.render(scene, camera);
-}
-
-function startTimer(minutes) {
-  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
-  if (minutes <= 0) {
-    document.getElementById('timer-display').textContent = '';
-    return;
-  }
-  timerEndTime = Date.now() + minutes * 60 * 1000;
-  document.getElementById('timer-display').textContent = minutes + ':00';
-  timerInterval = setInterval(() => {
-    const remaining = Math.max(0, timerEndTime - Date.now());
-    const m = Math.floor(remaining / 60000);
-    const s = Math.floor((remaining % 60000) / 1000);
-    document.getElementById('timer-display').textContent = m + ':' + String(s).padStart(2, '0');
-    if (remaining <= 0) {
-      clearInterval(timerInterval);
-      timerInterval = null;
-      videoElement.pause();
-      videoPreview.pause();
-      document.getElementById('status-badge').textContent = '⏹️ Timer end';
-      document.getElementById('timer-display').textContent = 'ENDED';
-    }
-  }, 1000);
-}
-
-function showError(msg) { document.getElementById('error-message').textContent = msg; }
-
-document.getElementById('upload-btn').addEventListener('click', () => {
-  document.getElementById('video-file').click();
-});
-
-document.getElementById('video-file').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  videoReadyFired = false;
-  isVideoLoaded = false;
-  const blobUrl = URL.createObjectURL(file);
-  if (videoElement.src) { videoElement.pause(); videoElement.src = ''; }
-  videoElement.src = blobUrl;
-  videoElement.muted = true;
-  videoElement.load();
-  videoPreview.src = blobUrl;
-  videoPreview.muted = true;
-  videoPreview.load();
-  document.getElementById('status-badge').textContent = '⏳ Loading...';
-  document.getElementById('error-message').textContent = '';
-
-  const onReady = () => onVideoReady();
-  videoElement.addEventListener('loadedmetadata', () => {
-    updateVideoAspect();
-    if (videoElement.readyState >= 1) setTimeout(onReady, 300);
-  }, { once: true });
-  videoElement.addEventListener('loadeddata', onReady, { once: true });
-  videoElement.addEventListener('canplay', onReady, { once: true });
-  videoElement.addEventListener('canplaythrough', onReady, { once: true });
-
-  const poll = setInterval(() => {
-    if (videoReadyFired) { clearInterval(poll); return; }
-    if (videoElement.readyState >= 2 && videoElement.videoWidth > 0) {
-      clearInterval(poll);
-      onVideoReady();
-    }
-  }, 200);
-
-  setTimeout(() => {
-    clearInterval(poll);
-    if (!videoReadyFired) {
-      if (videoElement.readyState >= 1) onVideoReady();
-      else {
-        showError('Video load nahi hui. Doosri file try karo (.mp4).');
-        document.getElementById('status-badge').textContent = '❌ Error';
-      }
-    }
-  }, 6000);
-
-  videoElement.onerror = () => {
-    clearInterval(poll);
-    showError('Video load nahi hui. Doosri file try karo (.mp4).');
-    document.getElementById('status-badge').textContent = '❌ Error';
+let end = 0;
+for (const m of [0,5,10,15,20]) {
+  const b = document.createElement('button');
+  b.textContent = m ? m+'m' : 'Off';
+  b.className = m ? '' : 'on';
+  b.onclick = () => {
+    end = m ? Date.now()+m*60000 : 0;
+    [...$('timers').children].forEach(x => x.className = x===b ? 'on' : '');
+    $('time').textContent = '';
   };
-});
-
-document.getElementById('enter-vr-btn').addEventListener('click', async () => {
-  if (!isVideoLoaded) { showError('Pehle video select karo'); return; }
-  if (!navigator.xr) { showError('WebXR nahi hai. Quest Browser + HTTPS.'); return; }
-  try {
-    document.getElementById('status-badge').textContent = '🥽 VR...';
-    videoPreview.pause();
-    videoElement.muted = false;
-    videoElement.volume = 1.0;
-    await videoElement.play();
-    const session = await navigator.xr.requestSession('immersive-vr', {
-      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
-    });
-    await renderer.xr.setSession(session);
-    document.body.classList.add('vr-mode');
-    renderer.domElement.style.display = 'block';
-    document.getElementById('status-badge').textContent = '▶️ VR mein play';
-    if (videoTexture) videoTexture.needsUpdate = true;
-    session.addEventListener('end', () => {
-      document.body.classList.remove('vr-mode');
-      renderer.domElement.style.display = 'none';
-      document.getElementById('status-badge').style.display = 'block';
-      document.getElementById('status-badge').textContent = '⏸️ VR se bahar';
-      document.getElementById('mobile-ui').classList.remove('hidden');
-      videoElement.pause();
-      videoPreview.play().catch(() => {});
-    });
-  } catch (err) {
-    console.error(err);
-    document.getElementById('status-badge').textContent = '❌ VR failed';
-    showError('VR fail: ' + err.message);
-  }
-});
-
-document.querySelectorAll('.chip[data-method]').forEach(b => {
-  b.addEventListener('click', () => {
-    currentMethod = b.dataset.method;
-    document.querySelectorAll('.chip[data-method]').forEach(x => x.classList.toggle('active', x === b));
-    if (isVideoLoaded && videoTexture) buildStereoForMethod(currentMethod);
-  });
-});
-
-document.querySelectorAll('.chip.timer').forEach(b => {
-  b.addEventListener('click', () => {
-    document.querySelectorAll('.chip.timer').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    startTimer(parseInt(b.dataset.time));
-  });
-});
-
-initThree();
-
-if (navigator.xr) {
-  navigator.xr.isSessionSupported('immersive-vr').then(supported => {
-    if (!supported) {
-      document.getElementById('enter-vr-btn').textContent = '🥽 VR Not Supported';
-      document.getElementById('enter-vr-btn').disabled = true;
-    }
-  });
-} else {
-  document.getElementById('enter-vr-btn').textContent = '🥽 VR Not Supported';
-  document.getElementById('enter-vr-btn').disabled = true;
+  $('timers').append(b);
 }
+setInterval(() => {
+  if (!end) return;
+  const s = Math.max(0, Math.round((end-Date.now())/1000));
+  $('time').textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+  if (!s) {
+    end = 0; video.pause();
+    $('time').textContent = 'poora hua, aankhon ko rest do';
+    renderer.xr.getSession()?.end();
+  }
+}, 1000);
+sync();
 </script>
 </body>
 </html>
