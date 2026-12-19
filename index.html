@@ -25,42 +25,66 @@ label{display:flex;justify-content:space-between;font-size:14px;margin-top:10px}
 video{display:block;width:1px;height:1px;opacity:.01}
 p{font-size:13px;color:#aeb8cc;line-height:1.5;margin-top:10px}
 #msg{color:#ff9b9b}
+#desc{background:#1a2132;border-radius:10px;padding:12px;color:#eef1f7}
+#modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 </style>
 </head>
 <body>
 <h1>VR Eye Training</h1>
-<label class="pick main" for="file">Choose Video</label>
-<input type="file" id="file" accept="video/*">
+<h2>1. Weak (lazy) eye</h2>
+<div class="row"><button id="weakL">Left</button><button id="weakR">Right</button></div>
+<h2>2. Mode</h2>
+<div id="modes"></div>
+<p id="desc"></p>
+<div id="opts"></div>
 <p id="msg" role="alert"></p>
 <video id="video" playsinline loop></video>
-<main id="app" hidden>
+<div id="vidbox">
+  <label class="pick main" for="file" style="margin-top:12px">Choose Video</label>
+  <input type="file" id="file" accept="video/*">
   <div class="eyes">
     <div>Left Eye<canvas class="eye" id="cL" width="320" height="180"></canvas></div>
     <div>Right Eye<canvas class="eye" id="cR" width="320" height="180"></canvas></div>
   </div>
-  <div class="row"><button id="play">Play</button><button id="vr" class="main" disabled>Enter VR</button></div>
-  <h2>Weak Eye</h2>
-  <div class="row"><button id="weakL">Left</button><button id="weakR">Right</button></div>
-  <div id="sliders"></div>
-  <h2>Timer <span id="time"></span></h2>
-  <div class="row" id="timers"></div>
-  <p>Eye doctor ki salah se use karo. Double vision, sar dard ya aankh mein dard ho to turant band karo.</p>
-</main>
+  <div class="row"><button id="play">Play</button></div>
+</div>
+<div class="row"><button id="vr" class="main" disabled>Enter VR</button></div>
+<h2>Settings</h2>
+<div id="sliders"></div>
+<h2>Timer <span id="time"></span></h2>
+<div class="row" id="timers"></div>
+<p>Use with your eye doctor's advice. Stop if you get a headache, eye pain or double vision.</p>
 
-<script type="module">
+  <script type="module">
 import * as THREE from 'three';
 const $ = id => document.getElementById(id);
 const video = $('video');
-// key: label, min, max, step, default
 const DEF = {
-  lb:['Left brightness',0,1,.05,1], rb:['Right brightness',0,1,.05,.5],
-  lz:['Left blur',0,1,.05,0], rz:['Right blur',0,1,.05,0],
+  lb:['Left brightness',0,1,.05,1], rb:['Right brightness',0,1,.05,.7],
+  lz:['Left blur (video)',0,1,.05,0], rz:['Right blur (video)',0,1,.05,0],
   h:['Screen Up/Down',-.8,.8,.1,0], d:['Screen Distance (m)',1.2,4,.2,2]
 };
-let S = Object.fromEntries(Object.entries(DEF).map(([k,v]) => [k,v[4]])); S.weak = 'L';
-try { Object.assign(S, JSON.parse(localStorage.getItem('vret'))); } catch {}
-
+const MODES = [
+ ['Video','Watch your own video. The weak eye gets more brightness, the strong eye is dimmed.'],
+ ['Box Focus','One dot moves inside a box. The left half of the box is shown to one eye and the right half to the other, so the dot hands over from eye to eye. Keep it single.'],
+ ['Ring & Dot','The strong eye sees a ring, the weak eye sees a dot moving inside it. The eye that sees the dot switches at random about 5 times a minute.'],
+ ['Pursuit','One dot moves smoothly. Follow it with both eyes. The frame is seen by both eyes to keep them together.'],
+ ['Pencil / Ball','Pencil push-up in VR. The object slowly comes near and goes far (up to 4 m, good for divergence). Keep it single. When it doubles, stop and rest.'],
+ ['Math','Each eye sees a different number. Add, subtract or multiply them and pick the answer with the controller before time runs out.'],
+ ['Alphabet','50 word challenge. Each eye sees some letters of one big word. Join them in your mind and pick the word. Two answers are seen by each eye.'],
+ ['Ball Count','A 5 by 5 grid of 25 holes. Lights blink: red for the left eye only, blue for the right eye only, green for both. Count the blinks silently until the timer ends.'],
+ ['Dot Picture','A shape made of dots. Some dots are seen by the left eye only, some by the right eye only. If both eyes work together, the full shape appears. Pick the shape.'],
+ ['Depth Test','A field of random dots hides a shape that floats in front. Only both eyes together can see it. Pick the shape. Easy has the strongest 3D effect.'],
+ ['Lights Test','Four lights. Red lights are seen by one eye, green by the other. Say how many lights you see.'],
+ ['Reading','A fresh paragraph with facts. About 40 percent of the words are seen by one eye and 60 percent by the other. Read it fully, then load the next one.']
+];
+let S = Object.fromEntries(Object.entries(DEF).map(([k,v]) => [k,v[4]]));
+Object.assign(S, {weak:null, obj:'pencil', speed:1, mins:2});
+try { Object.assign(S, JSON.parse(localStorage.getItem('vret4'))); } catch {}
+let mode = 0, xrOK = false, paused = false;
+const msg = t => $('msg').textContent = t || '';
 const show = k => k==='h'||k==='d' ? S[k].toFixed(1) : Math.round(S[k]*100)+'%';
+const rnd = n => Math.floor(Math.random()*n), shuf = a => a.sort(() => Math.random()-.5);
 
 for (const [k,[name,min,max,step]] of Object.entries(DEF)) {
   $('sliders').insertAdjacentHTML('beforeend',
@@ -74,8 +98,9 @@ function set(k, v) {
 }
 function setWeak(side) {
   if (side === S.weak) return;
-  [S.lb,S.rb] = [S.rb,S.lb]; [S.lz,S.rz] = [S.rz,S.lz];
-  S.weak = side; sync();
+  if (S.weak) { [S.lb,S.rb] = [S.rb,S.lb]; [S.lz,S.rz] = [S.rz,S.lz]; }
+  else { S.lb = side==='L' ? 1 : .7; S.rb = side==='L' ? .7 : 1; }
+  S.weak = side; msg(); build(); sync();
 }
 $('weakL').onclick = () => setWeak('L');
 $('weakR').onclick = () => setWeak('R');
@@ -111,12 +136,300 @@ const eyes = [1,2].map(layer => {
   return mesh;
 });
 
+/* ---------- shared helpers for training modes ---------- */
+const mg = new THREE.Group(); scene.add(mg);
+let objs = [], upd = () => {};
+function add(parent, geo, eye, base, x=0, y=0, col=[1,1,1], z=0) {
+  const w = S.weak === 'L' ? 1 : 2, s = 3 - w;
+  const layers = eye==='both' ? [1,2] : eye==='weak' ? [w] : [s];
+  return layers.map(layer => {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+    m.layers.set(layer); m.position.set(x,y,z); parent.add(m);
+    objs.push({m, layer, base, col}); return m;
+  });
+}
+const bar = (p,e,b,w,h,x,y) => add(p, new THREE.PlaneGeometry(w,h), e, b, x, y);
+function frame(p,e,b,w,h,t) {
+  bar(p,e,b,w,t,0,h/2); bar(p,e,b,w,t,0,-h/2);
+  bar(p,e,b,t,h,-w/2,0); bar(p,e,b,t,h,w/2,0);
+}
+const dotGeo = new THREE.CircleGeometry(.06,32), ringGeo = new THREE.RingGeometry(.3,.33,64);
+
+/* one canvas per eye (quiz screens), plus an answer strip per eye */
+const QW = 1024, QH = 512;
+const qc = [0,1].map(() => Object.assign(document.createElement('canvas'), {width:QW, height:QH}));
+const qx = qc.map(c => c.getContext('2d'));
+const qt = qc.map(c => new THREE.CanvasTexture(c));
+const ac = [0,1].map(() => Object.assign(document.createElement('canvas'), {width:1024, height:192}));
+const ax = ac.map(c => c.getContext('2d'));
+const at = ac.map(c => new THREE.CanvasTexture(c));
+const mkPlane = (tx,w,h,layer,y) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:tx, transparent:true}));
+  m.layers.set(layer); m.position.y = y; return m;
+};
+const qm = [mkPlane(qt[0],1.6,.8,1,.1), mkPlane(qt[1],1.6,.8,2,.1)];
+const cm = [mkPlane(at[0],1.6,.3,1,-.55), mkPlane(at[1],1.6,.3,2,-.55)];
+
+let G = {opts:[]};
+const WORDS = ['YOUTUBE','HYDERABAD','KEYBOARD','INTERNET','MOUNTAIN','ELEPHANT','COMPUTER','BIRTHDAY','FRIEND','SMILE','TABLE','WATER','LIGHT','DREAM','MUSIC','NIGHT','OCEAN','PLANT','RIVER','CLOUD','STONE','GARDEN','WINDOW','PHONE','MOVIE','FUTURE','SCIENCE','BROWSER','GALAXY','BRAIN'];
+const SHAPES = ['Circle','Square','Triangle','Diamond','Cross','Ring'];
+const inS = (s,u,v) => [u*u+v*v<.8, Math.abs(u)<.7&&Math.abs(v)<.7, v>-.7&&v<.8&&Math.abs(u)<(v+.7)*.55, Math.abs(u)+Math.abs(v)<.9, Math.abs(u)<.25||Math.abs(v)<.25, u*u+v*v<.8&&u*u+v*v>.35][s];
+const LIM = () => [15,10,6][S.speed];
+let gt = 0, last = 0;
+
+const clr = () => qx.forEach(x => { x.clearRect(0,0,QW,QH); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(20,20,QW-40,QH-40); });
+function txt(i,s,x,y,px,col='#fff') {
+  const c = qx[i]; c.fillStyle = col; c.font = `bold ${px}px system-ui`;
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(s),x,y);
+}
+const both = (...a) => { txt(0,...a); txt(1,...a); };
+function drawA() {
+  ax.forEach(c => c.clearRect(0,0,1024,192));
+  const n = G.opts.length, w = 1024/n;
+  G.opts.forEach((o,i) => {
+    (n === 1 || mode === 11 ? [0,1] : [i%2]).forEach(e => {
+      const c = ax[e]; let px = mode === 6 ? 50 : 60;
+      c.fillStyle = '#252d3d'; c.fillRect(i*w+8,8,w-16,176);
+      c.font = `bold ${px}px system-ui`;
+      while (c.measureText(String(o)).width > w-34 && px > 20) { px -= 2; c.font = `bold ${px}px system-ui`; }
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(o), i*w+w/2, 96);
+    });
+  });
+  at.forEach(t => t.needsUpdate = true);
+}
+
+/* ---------- questions and answers ---------- */
+function newQ() {
+  G.t0 = gt;
+  if (mode === 5) {
+    const op = ['+','−','×'][rnd(3)]; let a, b, ans;
+    if (op === '+') { a = 2+rnd(19); b = 2+rnd(19); ans = a+b; }
+    else if (op === '−') { a = 5+rnd(21); b = 1+rnd(a-1); ans = a-b; }
+    else { a = 2+rnd(8); b = 2+rnd(8); ans = a*b; }
+    G.q = {a,b,op}; G.ans = ans;
+    const s = new Set([ans]); while (s.size < 4) { const v = ans+rnd(11)-5; if (v >= 0) s.add(v); }
+    G.opts = shuf([...s]);
+  } else if (mode === 6) {
+    const w = WORDS[rnd(WORDS.length)], n = w.length;
+    const k = Math.floor(n/2) + rnd(2);
+    const left = new Set(shuf([...w].map((_,i) => i)).slice(0,k));
+    const gap = Math.random() < .5 ? .04 : .4;
+    G.q = {w, left, gap, px:Math.min(200,(QW-160)/(n*(.68+gap)))}; G.ans = w;
+    const s = new Set([w]); while (s.size < 4) s.add(WORDS[rnd(WORDS.length)]);
+    G.opts = shuf([...s]);
+  } else if (mode === 8 || mode === 9) {
+    const a = rnd(6); G.ans = SHAPES[a]; G.dots = [];
+    if (mode === 8) { while (G.dots.length < 900) { const u = Math.random()*2-1, v = Math.random()*2-1; if (inS(a,u,v)) G.dots.push([u,v,rnd(2)]); } }
+    else for (let i = 0; i < 2200; i++) { const u = Math.random()*2-1, v = Math.random()*2-1; G.dots.push([u,v,inS(a,u,v)]); }
+    const s = new Set([G.ans]); while (s.size < 4) s.add(SHAPES[rnd(6)]);
+    G.opts = shuf([...s]);
+  } else if (mode === 10) { G.q = {types:shuf([0,0,1,1])}; G.ans = 4; G.opts = [1,2,3,4]; }
+  drawA();
+}
+function answer(ok) {
+  G.score += ok; G.tries++; G.flash = {ok, until:gt+600};
+  if (mode === 6 && G.tries >= 50) { G.phase = 'end'; G.opts = ['Play again']; drawA(); }
+  else newQ();
+}
+function pick(i) {
+  if (G.phase === 'show' || G.phase === 'end') { start(); return; }
+  if (mode === 11) { load(i); return; }
+  if (mode === 7 || paused) return;
+  answer(G.opts[i] === G.ans);
+}
+function start() {
+  G = {score:0, tries:0, phase:'play', t0:gt, count:0, hits:[], next:gt+1500, opts:[], dur:60000+rnd(120001)};
+  if (mode === 11) { G.opts = ['Server 1','Server 2','Server 3']; drawA(); load(0); }
+  else if (mode === 7) { G.holes = Array.from({length:25}, () => rnd(3)); drawA(); }
+  else newQ();
+}
+
+/* ---------- Reading mode: free public sources ---------- */
+async function load(n) {
+  G.status = 'loading'; G.words = null;
+  const mine = G;
+  try {
+    let t = '';
+    if (n === 0) {
+      const d = new Date(Date.now()-864e5), p = v => String(v).padStart(2,'0');
+      const r = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/featured/${d.getUTCFullYear()}/${p(d.getUTCMonth()+1)}/${p(d.getUTCDate())}`);
+      if (!r.ok) throw Error('HTTP ' + r.status);
+      t = ((await r.json()).news || []).slice(0,4).map(x => x.story.replace(/<[^>]+>/g,'')).join(' ');
+    } else if (n === 1) {
+      const ids = await (await fetch('https://hacker-news.firebaseio.com/v0/topstories.json')).json();
+      const it = await Promise.all(ids.slice(0,6).map(i => fetch(`https://hacker-news.firebaseio.com/v0/item/${i}.json`).then(r => r.json())));
+      t = it.map(x => x.title + '.').join(' ');
+    } else {
+      const r = await fetch('https://en.wikipedia.org/api/rest_v1/page/random/summary');
+      if (!r.ok) throw Error('HTTP ' + r.status);
+      const j = await r.json(); t = j.title + '. ' + j.extract;
+    }
+    if (!t.trim()) throw Error('Empty reply');
+    if (mine !== G) return;
+    const wk = S.weak === 'L' ? 0 : 1; let x = 60, y = 80;
+    qx[0].font = 'bold 40px system-ui';
+    G.words = t.replace(/\s+/g,' ').trim().split(' ').slice(0,70).map(w => ({w, e:Math.random() < .6 ? wk : 1-wk}));
+    G.words.forEach(o => {
+      const wd = qx[0].measureText(o.w + ' ').width;
+      if (x+wd > QW-60) { x = 60; y += 58; }
+      o.x = x; o.y = y; x += wd;
+    });
+    G.words = G.words.filter(o => o.y < QH-90); G.status = 'ok';
+  } catch (e) { if (mine === G) { G.status = 'err'; G.err = `Server ${n+1} error: ${e.message}. Try another server.`; } }
+}
+function dRead() {
+  if (G.status === 'ok') G.words.forEach(o => {
+    const c = qx[o.e]; c.fillStyle = '#fff'; c.font = 'bold 40px system-ui'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText(o.w, o.x, o.y);
+  });
+  else if (G.status === 'err') both(G.err, QW/2, QH-50, 28, '#ff6b6b');
+  else both('Loading...', QW/2, QH/2, 60, '#ffc857');
+}
+
+/* ---------- drawing the games ---------- */
+const hx = h => QW/2 + (h%5-2)*120, hy = h => QH/2 + (Math.floor(h/5)-2)*85;
+function dBall(t) {
+  const el = t - G.t0, sp = [1200,700,400][S.speed];
+  if (G.phase === 'play') {
+    if (el >= G.dur) { G.phase = 'think'; G.t0 = t; return; }
+    if (t >= G.next) { G.count++; G.hits.push({h:rnd(25), t}); G.next = t + sp*(.5+Math.random()); }
+    G.hits = G.hits.filter(b => t-b.t < 450);
+    for (let h = 0; h < 25; h++) [0,1].forEach(e => {
+      if (G.holes[h] === e || G.holes[h] === 2) { const c = qx[e]; c.fillStyle = '#2b2f3a'; c.beginPath(); c.ellipse(hx(h),hy(h),34,22,0,0,7); c.fill(); }
+    });
+    G.hits.forEach(b => [0,1].forEach(e => {
+      const k = G.holes[b.h];
+      if (k === e || k === 2) { const c = qx[e]; c.fillStyle = ['#ff4a4a','#4cb8ff','#5bff7a'][k]; c.beginPath(); c.arc(hx(b.h),hy(b.h),30,0,7); c.fill(); }
+    }));
+    const s = Math.ceil((G.dur-el)/1000);
+    both(`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`, QW-110, 60, 40, '#ffc857');
+  } else if (G.phase === 'think') {
+    const s = Math.ceil(10 - el/1000);
+    if (s <= 0) { G.phase = 'show'; G.opts = ['Play again']; drawA(); return; }
+    both('Time up', QW/2, 150, 100); both('Remember your count', QW/2, 260, 52); both(s, QW/2, 380, 120, '#ffc857');
+  } else { both('Blinks', QW/2, 100, 60); both(G.count, QW/2, QH/2+20, 260, '#6bff95'); }
+}
+function drawGame(t) {
+  clr();
+  if (paused) { both('Paused', QW/2, QH/2, 120, '#ffc857'); qt.forEach(x => x.needsUpdate = true); return; }
+  if (mode === 7) dBall(t);
+  else if (mode === 11) dRead();
+  else if (G.phase === 'end') { both('Done!', QW/2, 150, 100, '#ffc857'); both(`${G.score} correct, ${G.tries-G.score} wrong`, QW/2, 300, 64); }
+  else {
+    if (mode === 5 || mode === 6) {
+      const left = LIM() - (t-G.t0)/1000;
+      if (left <= 0) { answer(false); return; }
+      qx.forEach(x => { x.fillStyle = left < 3 ? '#ff6b6b' : '#ffc857'; x.fillRect(60,QH-60,(QW-120)*left/LIM(),14); });
+    }
+    both(mode === 6 ? `${G.tries}/50 · ${G.score} ✔` : `${G.score}/${G.tries}`, 190, 60, 40, '#ffc857');
+    if (mode === 5) { txt(0,G.q.a,QW/2-190,QH/2,190); txt(1,G.q.b,QW/2+190,QH/2,190); both(G.q.op,QW/2,QH/2,170,'#ffc857'); }
+    else if (mode === 6) {
+      const {w,left,gap,px} = G.q, n = w.length;
+      [...w].forEach((ch,i) => txt(left.has(i)?0:1, ch, QW/2+(i-(n-1)/2)*px*(.68+gap), QH/2, px));
+    } else if (mode === 8) {
+      qx.forEach(c => c.fillStyle = '#fff');
+      G.dots.forEach(([u,v,e]) => qx[e].fillRect(QW/2+u*220, QH/2+v*200, 5, 5));
+    } else if (mode === 9) {
+      const px = [14,9,5][S.speed]; qx.forEach(c => c.fillStyle = '#fff');
+      G.dots.forEach(([u,v,s]) => { const x = QW/2+u*220, y = QH/2+v*200; qx[0].fillRect(x+(s?px/2:0),y,4,4); qx[1].fillRect(x-(s?px/2:0),y,4,4); });
+    } else G.q.types.forEach((e,i) => {
+      const c = qx[e]; c.fillStyle = e ? '#33ff66' : '#ff3b3b'; c.beginPath(); c.arc(QW/2+(i-1.5)*200, QH/2, 55, 0, 7); c.fill();
+    });
+    if (G.flash && t < G.flash.until) both(G.flash.ok ? '✔' : '✘', QW-100, 120, 80, G.flash.ok ? '#6bff95' : '#ff6b6b');
+  }
+  qt.forEach(x => x.needsUpdate = true);
+}
+
+/* ---------- build the scene for the chosen mode ---------- */
+const E = (p,geo,layer,base,x=0,y=0) => {
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+  m.layers.set(layer); m.position.set(x,y,0); p.add(m);
+  objs.push({m, layer, base, col:[1,1,1]}); return m;
+};
+function build() {
+  objs = []; upd = () => {}; mg.clear();
+  eyes.forEach(m => m.visible = mode === 0);
+  if (mode === 0 || !S.weak) return;
+  const sp = [.0004,.0008,.0016][S.speed];
+  if (mode === 1) {
+    const H = new THREE.PlaneGeometry(.5,.02), V = new THREE.PlaneGeometry(.02,.6);
+    [[1,-.25],[2,.25]].forEach(([l,x]) => { E(mg,H,l,1,x,.3); E(mg,H,l,1,x,-.3); E(mg,V,l,1,x*2,0); });
+    bar(mg,'both',.5,.01,.6,0,0);
+    const d = [E(mg,dotGeo,1,1), E(mg,dotGeo,2,1)];
+    upd = t => {
+      const x = .4*Math.sin(t*sp), y = .17*Math.sin(t*sp*1.7);
+      d.forEach(m => m.position.set(x,y,0)); d[0].visible = x < 0; d[1].visible = x >= 0;
+    };
+  } else if (mode === 2) {
+    frame(mg,'both',.4,1.6,.9,.02);
+    const ring = [E(mg,ringGeo,1,1), E(mg,ringGeo,2,1)], dot = [E(mg,dotGeo,1,1), E(mg,dotGeo,2,1)];
+    let ei = rnd(2), nxt = 0;
+    upd = t => {
+      if (t >= nxt) { ei = 1-ei; nxt = t + 8000 + rnd(6000); }
+      const x = .14*Math.sin(t*sp*1.5), y = .09*Math.sin(t*sp*2.5);
+      dot.forEach((m,i) => { m.position.set(x,y,0); m.visible = i === ei; });
+      ring.forEach((m,i) => m.visible = i !== ei);
+    };
+  } else if (mode === 3) {
+    frame(mg,'both',.4,1.6,.9,.02);
+    const dot = add(mg,dotGeo,'weak',1)[0];
+    upd = t => dot.position.set(.6*Math.sin(t*sp*.8), .3*Math.sin(t*sp*.4), 0);
+  } else if (mode === 4) {
+    const og = new THREE.Group(); mg.add(og);
+    if (S.obj === 'ball') add(og,new THREE.SphereGeometry(.04,24,16),'both',1,0,0,[1,.3,.3]);
+    else {
+      add(og,new THREE.CylinderGeometry(.008,.008,.18,12).rotateX(Math.PI/2),'both',1,0,0,[1,.85,.2]);
+      add(og,new THREE.ConeGeometry(.008,.03,12).rotateX(Math.PI/2),'both',1,0,0,[1,.8,.6],.105);
+    }
+    upd = t => {
+      const dist = .35 + 3.65*(.5-.5*Math.cos(t*sp*.3125));
+      og.position.z = -dist; og.scale.setScalar(Math.max(1,dist/1.5));
+    };
+  } else { mg.add(...qm, ...cm); start(); upd = drawGame; }
+}
+
+/* ---------- page options and modes ---------- */
+function chips(label, list, key) {
+  const d = document.createElement('div'); d.className = 'row';
+  d.insertAdjacentHTML('beforeend', `<p style="margin:0;align-self:center">${label}</p>`);
+  list.forEach(([v,n]) => {
+    const b = document.createElement('button'); b.textContent = n; b.className = S[key]===v ? 'on' : '';
+    b.onclick = () => { S[key] = v; renderOpts(); build(); sync(); };
+    d.append(b);
+  });
+  $('opts').append(d);
+}
+function renderOpts() {
+  $('opts').innerHTML = '';
+  if (mode === 4) chips('Object', [['pencil','Pencil'],['ball','Ball']], 'obj');
+  if ([1,2,3,4,5,6,7].includes(mode)) chips('Speed', [[0,'Easy'],[1,'Normal'],[2,'Fast']], 'speed');
+  if (mode === 9) chips('Level', [[0,'Easy'],[1,'Normal'],[2,'Hard']], 'speed');
+}
+function setMode(i) {
+  if (i > 0 && !S.weak) { msg('Choose your weak eye first.'); return; }
+  mode = i; paused = false; msg();
+  [...$('modes').children].forEach((b,j) => b.className = j===i ? 'on' : '');
+  $('desc').textContent = MODES[i][1];
+  $('vidbox').hidden = i !== 0;
+  renderOpts(); build(); sync();
+}
+MODES.forEach(([n],i) => {
+  const b = document.createElement('button');
+  b.textContent = `${i+1}. ${n}`; b.onclick = () => setMode(i);
+  $('modes').append(b);
+});
+function pauseToggle() {
+  paused = !paused;
+  if (mode === 0 && video.src) paused ? video.pause() : video.play();
+  sync();
+}
+
 /* ---------- VR panel: one canvas, hit-tested by UV ---------- */
-const pc = Object.assign(document.createElement('canvas'), {width:600, height:620});
+const PH = 700;
+const pc = Object.assign(document.createElement('canvas'), {width:600, height:PH});
 const g = pc.getContext('2d');
 const ptex = new THREE.CanvasTexture(pc);
-const panel = new THREE.Mesh(new THREE.PlaneGeometry(.75,.775), new THREE.MeshBasicMaterial({map:ptex}));
-panel.position.set(-.9, 1.2, -1.3);
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(.75,.75*PH/600), new THREE.MeshBasicMaterial({map:ptex}));
+panel.position.set(-.9, 1.25, -1.3);
 panel.rotation.y = .55;
 scene.add(panel);
 let buttons = [];
@@ -124,20 +437,20 @@ const uc = Object.assign(document.createElement('canvas'), {width:300, height:90
 const u = uc.getContext('2d');
 u.fillStyle = '#ffc857'; u.fillRect(0,0,300,90);
 u.fillStyle = '#17120a'; u.font = 'bold 34px system-ui'; u.textAlign = 'center'; u.fillText('Unhide Panel',150,57);
-const unhide = new THREE.Mesh(new THREE.PlaneGeometry(.35,.105), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(uc)}));
-unhide.position.set(-.7, .9, -1.3);
-unhide.rotation.y = .45;
+const unhide = new THREE.Mesh(new THREE.PlaneGeometry(.5,.15), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(uc)}));
+unhide.position.set(0, 1.3, 1.6);   /* behind you: turn around to press it */
+unhide.rotation.y = Math.PI;
 unhide.visible = false;
 scene.add(unhide);
 function showPanel(on) { panel.visible = on; unhide.visible = !on; }
 function btn(x,y,w,text,fn) {
   g.fillStyle = '#252d3d'; g.fillRect(x,y,w,64);
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(text, x+w/2, y+42);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(text, x+w/2, y+40);
   buttons.push({x,y,w,fn});
 }
 function drawPanel() {
   buttons = [];
-  g.fillStyle = '#10141c'; g.fillRect(0,0,600,620);
+  g.fillStyle = '#10141c'; g.fillRect(0,0,600,PH);
   g.font = '26px system-ui';
   Object.keys(DEF).forEach((k,i) => {
     const y = 14 + i*76;
@@ -145,11 +458,14 @@ function drawPanel() {
     btn(506,y,80,'+', () => set(k, S[k]+DEF[k][3]));
     g.fillText(`${DEF[k][0]}: ${show(k)}`, 300, y+42);
   });
-  btn(14,474,186,'Play / Pause', toggle);
-  btn(207,474,186,'Swap Eyes', () => setWeak(S.weak==='L'?'R':'L'));
-  btn(400,474,186,'Recenter', recenter);
-  btn(14,546,283,'Hide Panel', () => showPanel(false));
-  btn(303,546,283,'Exit VR', () => renderer.xr.getSession()?.end());
+  g.font = '22px system-ui';
+  btn(14,474,186,paused ? 'Resume' : 'Pause', pauseToggle);
+  btn(207,474,186,'Restart', () => { paused = false; build(); sync(); });
+  btn(400,474,186,'Swap Eyes', () => setWeak(S.weak==='L'?'R':'L'));
+  btn(14,546,186,'Recenter', recenter);
+  btn(207,546,186,'Mode: '+MODES[mode][0].split(' ')[0], () => setMode((mode+1)%MODES.length));
+  btn(400,546,186,'Hide Panel', () => showPanel(false));
+  btn(14,618,572,'Exit VR', () => renderer.xr.getSession()?.end());
   ptex.needsUpdate = true;
 }
 
@@ -165,8 +481,14 @@ function sync() {
     m.material.uniforms.bright.value = i ? S.rb : S.lb;
     m.material.uniforms.blur.value = i ? S.rz : S.lz;
   });
+  if (mode === 4) { mg.position.set(0, 1.5+S.h, 0); mg.scale.setScalar(1); }
+  else { mg.position.set(0, 1.5+S.h, -S.d); mg.scale.setScalar(S.d/2); }
+  objs.forEach(o => o.m.material.color.setRGB(...o.col.map(c => c * o.base * (o.layer===1 ? S.lb : S.rb))));
+  qm[0].material.color.setScalar(S.lb); cm[0].material.color.setScalar(S.lb);
+  qm[1].material.color.setScalar(S.rb); cm[1].material.color.setScalar(S.rb);
+  $('vr').disabled = !(xrOK && S.weak && (mode > 0 || video.src));
   drawPanel();
-  try { localStorage.setItem('vret', JSON.stringify(S)); } catch {}
+  try { localStorage.setItem('vret4', JSON.stringify(S)); } catch {}
 }
 function recenter() {
   const y = renderer.xr.getCamera().position.y;
@@ -175,6 +497,7 @@ function recenter() {
 
 /* ---------- controllers ---------- */
 const ray = new THREE.Raycaster(), m4 = new THREE.Matrix4();
+ray.layers.enable(1); ray.layers.enable(2);
 for (const i of [0,1]) {
   const c = renderer.xr.getController(i);
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(
@@ -184,11 +507,20 @@ for (const i of [0,1]) {
     m4.identity().extractRotation(c.matrixWorld);
     ray.ray.origin.setFromMatrixPosition(c.matrixWorld);
     ray.ray.direction.set(0,0,-1).applyMatrix4(m4);
-    if (!panel.visible) { if (ray.intersectObject(unhide).length) showPanel(true); return; }
-    const hit = ray.intersectObject(panel)[0];
-    if (!hit) return;
-    const x = hit.uv.x*600, y = (1-hit.uv.y)*620;
-    buttons.find(b => x>=b.x && x<=b.x+b.w && y>=b.y && y<=b.y+64)?.fn();
+    if (!panel.visible) {
+      if (ray.intersectObject(unhide).length) { showPanel(true); return; }
+    } else {
+      const hit = ray.intersectObject(panel)[0];
+      if (hit) {
+        const x = hit.uv.x*600, y = (1-hit.uv.y)*PH;
+        buttons.find(b => x>=b.x && x<=b.x+b.w && y>=b.y && y<=b.y+64)?.fn();
+        return;
+      }
+    }
+    if (mode >= 5 && G.opts?.length) {
+      const h = ray.intersectObjects(cm)[0];
+      if (h) pick(Math.min(G.opts.length-1, Math.floor(h.uv.x*G.opts.length)));
+    }
   });
 }
 
@@ -198,16 +530,13 @@ $('file').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   if (url) URL.revokeObjectURL(url);
   url = URL.createObjectURL(f);
-  $('msg').textContent = '';
-  video.src = url;
-  video.play().catch(() => {});
+  msg(); video.src = url; video.play().catch(() => {});
 };
-video.onloadedmetadata = () => { $('app').hidden = false; sync(); };
-video.onerror = () => $('msg').textContent = 'Ye video nahi chala. MP4 (H.264) try karo.';
-function toggle() { video.paused ? video.play() : video.pause(); }
+video.onloadedmetadata = sync;
+video.onerror = () => msg("This video can't play. Try an MP4 (H.264).");
 video.onplay = () => $('play').textContent = 'Pause';
 video.onpause = () => $('play').textContent = 'Play';
-$('play').onclick = toggle;
+$('play').onclick = () => { if (video.src) video.paused ? video.play() : video.pause(); };
 
 function preview() {
   [['cL',S.lb,S.lz],['cR',S.rb,S.rz]].forEach(([id,b,z]) => {
@@ -219,22 +548,28 @@ function preview() {
     x.drawImage(video, (c.width-w)/2, (c.height-h)/2, w, h);
   });
 }
-setInterval(() => { if (!renderer.xr.isPresenting && video.readyState > 1) preview(); }, 66);
+setInterval(() => { if (mode === 0 && !renderer.xr.isPresenting && video.readyState > 1) preview(); }, 66);
 
-navigator.xr?.isSessionSupported('immersive-vr').then(ok => {
-  $('vr').disabled = !ok;
-  if (!ok) $('msg').textContent = 'Is device/browser mein VR support nahi hai.';
-}) ?? ($('msg').textContent = 'VR ke liye https link aur WebXR browser chahiye.');
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => {
+  xrOK = ok; sync();
+  if (!ok) msg('VR is not supported on this device or browser.');
+});
+else msg('VR needs an https link and a WebXR browser.');
 
+function loop(t) {
+  const d = last ? t - last : 0; last = t;
+  if (!paused) gt += Math.min(d, 100);
+  upd(gt); renderer.render(scene, camera);
+}
 $('vr').onclick = async () => {
   try {
     const s = await navigator.xr.requestSession('immersive-vr', {optionalFeatures:['local-floor']});
     await renderer.xr.setSession(s);
-    showPanel(true);
-    video.play();
-    renderer.setAnimationLoop(() => renderer.render(scene, camera));
+    paused = false; showPanel(true);
+    if (mode === 0) video.play(); else if (mode >= 5) start();
+    last = 0; renderer.setAnimationLoop(loop);
     s.addEventListener('end', () => renderer.setAnimationLoop(null));
-  } catch (err) { $('msg').textContent = 'VR start nahi hua: ' + err.message; }
+  } catch (err) { msg('Could not start VR: ' + err.message); }
 };
 
 let end = 0;
@@ -259,7 +594,10 @@ setInterval(() => {
     renderer.xr.getSession()?.end();
   }
 }, 1000);
-sync();
+
+$('desc').textContent = MODES[0][1];
+$('modes').children[0].className = 'on';
+build(); sync();
 </script>
 </body>
 </html>
